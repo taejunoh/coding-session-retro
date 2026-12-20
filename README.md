@@ -16,11 +16,9 @@ Run this in the project where you want to use the skill. Choose your agent when 
 npx skills add taejunoh/session-retro --skill session-retro
 ```
 
-For a first review, finish a small task and ask in English or Korean.
+After finishing a small task, try this prompt.
 
 > Review the task we just finished. What did we verify, what are we assuming, and what should we check first next time?
-
-> 방금 작업 회고해줘. 확인한 사실과 추측을 구분하고 다음에 가장 먼저 확인할 걸 알려줘.
 
 **Example response** for a login fix that took two retries
 
