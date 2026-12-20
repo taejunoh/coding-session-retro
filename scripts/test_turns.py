@@ -42,8 +42,8 @@ class TurnTests(unittest.TestCase):
         self.assertNotIn('change_percentage_points',w['trend'])
         self.task(3, 'do not publish')
         trend = metrics(self.rows)['work']['trend']
-        self.assertEqual(trend['change_percentage_points']['progress'], -100)
-        self.assertIsNone(trend['change_percentage_points']['errors'])
+        self.assertTrue(trend['insufficient_sample'])
+        self.assertNotIn('change_percentage_points', trend)
         self.assertEqual(trend['since_review']['tokens'],4)
         self.task(4, 'review', '[retro:checkpoint]')
         self.task(5, '계속')
@@ -67,3 +67,45 @@ class TurnTests(unittest.TestCase):
         self.assertEqual(r['friction']['repeated_identical_output'],1)
         self.assertEqual(r['output_characters'],{'exec_command':14})
         self.assertNotIn('private', json.dumps(r).lower())
+
+    def test_change_requires_each_denominator(self):
+        for i in range(20):
+            self.task(i+1, 'Any updates?')
+        self.task(21, 'review', '[retro:progress]')
+        for i in range(19):
+            self.task(i+22, 'done')
+        self.assertNotIn('change_percentage_points', metrics(self.rows)['work']['trend'])
+        self.task(41, 'done')
+        trend = metrics(self.rows)['work']['trend']
+        self.assertEqual(trend['change_percentage_points'], {'progress': -100})
+
+    def test_tool_activity_and_private_path(self):
+        self.add('event_msg', type='task_started', turn_id='1')
+        self.add('response_item', type='message', role='user', content='계속')
+        self.add('response_item', type='custom_tool_call', name='exec', input='adb shell dumpsys package PRIVATE_ID')
+        self.add('event_msg', type='task_complete', turn_id='1', duration_ms=1)
+        self.task(2, '지도 오류 고쳐줘 PRIVATE_ID')
+        r = metrics(self.rows)
+        top = r['work']['by_duration']
+        self.assertEqual(top[0]['activity'], 'map debugging')
+        self.assertEqual(top[1]['activity'], 'android device checks')
+        self.assertNotIn('PRIVATE_ID', json.dumps(r))
+
+    def test_too_few_turns_even_with_many_messages(self):
+        for key in ('a','b'):
+            self.add('event_msg',type='task_started',turn_id=key)
+            for _ in range(22):
+                self.add('response_item',type='message',role='user',content='Any updates?')
+            self.add('event_msg',type='task_complete',turn_id=key,duration_ms=1)
+            if key=='a':
+                self.task(25,'review','[retro:progress]')
+        r = metrics(self.rows)['work']['trend']
+        self.assertNotIn('change_percentage_points', r)
+        self.assertTrue(r['insufficient_sample'])
+
+    def test_prompt_is_an_example_not_a_quote(self):
+        self.task(1, 'PRIVATE 계속 진행 중이야?')
+        self.task(2, '다음 작업은?')
+        w = metrics(self.rows)['work']
+        self.assertIn('after', w['illustrative_prompt'])
+        self.assertNotIn('PRIVATE', json.dumps(w))

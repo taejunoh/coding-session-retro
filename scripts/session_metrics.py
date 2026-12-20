@@ -47,6 +47,8 @@ def metrics(stream, until=None):
                 counts['compactions'] += 1
             elif kind == 'response_item' and p.get('type') in ('function_call', 'custom_tool_call'):
                 name = p.get('name')
+                if ranking.active:
+                    ranking.activity.observe(p.get('input') or p.get('arguments'))
                 category = name if name in TOOLS else 'other'
                 tools[category] += 1
                 if isinstance(p.get('call_id'), str):

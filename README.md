@@ -48,13 +48,13 @@ Task reviews use your visible conversation. Session reviews also check the curre
 
 Start with the short review. Try `$coding-session-retro detailed` in Codex to investigate where time went. Both modes use local Python and the same session boundary. No separate model, network lookup or database is required by the scanner.
 
-The detailed Codex report ranks up to five completed turns each by recorded tokens and elapsed time. Turn numbers and broad topics protect private text. Cached input counts toward tokens. Tool output length is measured in characters. Neither metric gives a bill.
+The detailed Codex report ranks up to five completed turns each by recorded tokens and elapsed time. One table combines both rankings. A small vocabulary of activity labels uses request clues and up to 48 tool inputs per turn. Treat labels as estimates. Private command text and filenames stay out of the report. Cached input counts toward tokens. Tool output length is measured in characters. Neither metric gives a bill.
 
-- Repeated calls are grouped by purpose. Identical output can also indicate a legitimate recheck.
+- Exact repeats are grouped by purpose. The scanner also flags different commands aimed at the same file, Android package or Play Store listing within eight comparable calls in one turn. A recheck can be intentional.
 - Delegation windows start at a request and end at observed completion. Overlap is the share of their union covered by at least two windows. Wait time uses a separate union. Both can include delays. Repeated assignment text is a lead for inspection.
-- RepoFinch links and locally recorded catalog hits are matched to later reads and calls by slug. Results are sampled, unfamiliar labels are pseudonymous and collections can be ambiguous. The scanner does not fetch the catalog.
-- Prompt patterns highlight constraints, completion criteria and short continuation requests. Compare them with corrections before recommending changes.
-- Tagged reviews split the same session into intervals. The next review compares progress requests per message, failure signals per matched tool output and repeats per eligible input in percentage points. No new work means no change estimate.
+- RepoFinch links and locally recorded catalog hits are matched to later reads and calls by slug. Results are sampled, unfamiliar labels are pseudonymous and collections can be ambiguous. A local RepoFinch folder name or a GitHub skill document read is a separate source hint. Neither verifies that a skill was applied. The scanner does not fetch the catalog.
+- Prompt patterns highlight constraints, completion criteria and short continuation requests. When useful, the review gives one safe before-and-after example. For instance, “Keep checking” could become “Check twice, then report the installed build and switch to another verification method if unchanged.”
+- Tagged reviews split the same session into intervals. The next review compares progress requests per message, failure signals per matched tool output and repeats per eligible input in percentage points. Both intervals need at least five completed turns and 20 observations for each reported rate. Smaller samples keep their counts without a delta. These thresholds limit noise and do not establish statistical significance.
 
 ## What a session review checks
 

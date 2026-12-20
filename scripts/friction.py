@@ -40,11 +40,58 @@ def fingerprint(name, args):
     return sha256(json.dumps([name, args], sort_keys=True).encode('utf8', 'replace')).digest()
 
 
+CATEGORIES = (
+    ('edit', r'apply_patch|write_text|writeFile|\*\*\* (?:Update|Add|Delete) File'),
+    ('verification', r'\b(?:test|pytest|unittest|build|xcodebuild|gradlew|jest|vitest)\b|git diff --check'),
+    ('device', r'\b(?:adb|simctl|devicectl|uiautomator|xcrun)\b|webdriveragent'),
+    ('browser', r'\b(?:cua|playwright|locator|screenshot|dom_snapshot|getByRole|page|tab)\.?(?:\(|\.)'),
+    ('status', r'git (?:status|diff|log|show|rev-parse|branch)|\b(?:ps|pgrep|lsof|stat|du|df)\s'),
+    ('network', r'\b(?:curl|wget|fetch|requests\.get|gh api)\b|mcp__|web__run'),
+    ('read_or_search', r'\b(?:cat|head|tail|rg|grep|sed|find|ls|wc|awk|read_text|readFile|glob|open)\b'),
+    ('script', r'\b(?:python3?|node|ruby|bash|zsh|osascript|eval|load)\b'),
+)
+POLL = re.compile(r'\b(?:sleep|watch|poll|setTimeout|setInterval|waitForTimeout|write_stdin|wait_agent)\b')
+STORE = re.compile(r'(?:market://details|play\.google\.com/store/apps/details)\?id=([\w.]+)')
+DEVICE = re.compile(r'\badb(?:\s+-s\s+([\w.:-]+))?\s+shell\b')
+PACKAGE = re.compile(r'\b(?:dumpsys package|pm path|pm list packages)\s+([\w.]+)')
+FILE = re.compile(r"""\b(?:cat|head|tail|less)\s+(?:-\w+\s+(?:\d+\s+)?)?["']?([\w./~-]+\.\w+)\b""")
+SCOPE = re.compile(r"""(?:\b(?:workdir|cwd)["']?\s*:\s*|\bcd\s+|\bANDROID_SERIAL=)["'`]?([^"'`\s,;&]+)""")
+
+
+def category(name, body):
+    return next((label for label, pat in CATEGORIES if re.search(pat, body, re.I)),
+                'javascript' if name == 'js' else 'other')
+
+
+def intent(body):
+    # Match only narrow read/check operations with an identifiable target.
+    if POLL.search(body):
+        return None
+    if 'adb' in body:
+        device = DEVICE.search(body)
+        if not device:
+            return None
+        target = STORE.search(body)
+        label = 'play_store_listing'
+        if not target:
+            target = PACKAGE.search(body)
+            label = 'android_package_check'
+        serial = device[1]
+    else:
+        target = FILE.search(body)
+        label, serial = 'file_inspection', None
+    if target:
+        context = (serial, target[1], SCOPE.findall(body))
+        return label, sha256(repr(context).encode('utf8', 'replace')).digest()
+
+
 class Friction:
     def __init__(self):
         self.recent = {}
         self.pending = {}
         self.repeat_kinds = Counter()
+        self.intents = {}
+        self.variants = Counter()
         self.last_output = {}
         self.failed = set()
         self.active = set()
@@ -56,6 +103,9 @@ class Friction:
         if not isinstance(p, dict):
             return
         t = p.get('type')
+        if (kind == 'event_msg' and t in ('task_started', 'task_complete', 'user_message')) or (
+                kind == 'response_item' and t == 'message' and p.get('role') == 'user'):
+            self.intents.clear()
         if kind == 'event_msg' and t == 'user_message':
             self.prompt(t, p.get('message'))
         if kind != 'response_item':
@@ -85,16 +135,21 @@ class Friction:
             previous = None
             if key:
                 self.count['comparable'] += 1
+                body = str(args)[:4096]
+                if name == 'apply_patch' or 'apply_patch' in body:
+                    self.intents.clear()
+                match = intent(body)
+                if match:
+                    prior = self.intents.pop(match, None)
+                    if prior and prior[0] != key and self.count['comparable'] - prior[1] <= 8:
+                        self.variants[match[0]] += 1
+                    self.intents[match] = (key, self.count['comparable'])
+                    if len(self.intents) > 8:
+                        self.intents.pop(next(iter(self.intents)))
                 previous = self.recent.pop(key, None)
                 if previous:
                     self.count['repeats'] += 1
-                    body = str(args)[:4096]
-                    label = next((k for k,v in (
-                        ('verification', r'\b(?:test|pytest|unittest|build)\b|git diff --check'),
-                        ('read_or_search', r'\b(?:cat|head|tail|rg|grep|sed|find)\s'),
-                        ('status', r'git status|git diff|git log'),
-                        ('edit', r'apply_patch|write_text')) if re.search(v, body)), 'other')
-                    self.repeat_kinds[label] += 1
+                    self.repeat_kinds[category(name, body)] += 1
                     if previous[1]:
                         self.count['after_failure'] += 1
                 if key in self.failed:
@@ -171,6 +226,7 @@ class Friction:
         u = self.prompts['message'] or self.prompts['user_message']
         return dict(matched_outputs=c['matched'], failure_signals=c['failures'],
                     comparable_calls=c['comparable'], exact_repeats_last_50=c['repeats'],
+                    same_intent_candidates=dict(self.variants),
                     repeat_categories=dict(self.repeat_kinds), repeated_identical_output=c['same_output'],
                     repeats_after_failure=c['after_failure'],
                     repeats_after_two_failures=c['after_two_failures'], user_messages=u['messages'],

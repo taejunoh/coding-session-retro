@@ -68,3 +68,41 @@ class EvidenceTest(unittest.TestCase):
         report = s.result()['repofinch']
         self.assertEqual(len(report['slug_matches']), 12)
         self.assertEqual(report['skipped_hits'], 44)
+
+    def test_local_finch_and_github_hints(self):
+        s = SkillEvidence(set())
+        s.feed(row(type='custom_tool_call', name='exec',
+                   input="await tools.exec_command({cmd:'cat /home/PRIVATE/RepoFinch-cache/eas-app-stores/SKILL.md'})"))
+        s.feed(row(type='function_call', name='read_file',
+                   arguments=json.dumps({'path':'/work/repo_finch/eas-app-stores.md'})))
+        s.feed(row(type='custom_tool_call', name='exec',
+                   input="await fetch('https://raw.githubusercontent.com/PRIVATE/foo/main/skills/tdd/SKILL.md')"))
+        s.feed(row(type='function_call', name='exec_command',
+                   arguments=json.dumps({'cmd':'curl -L https://raw.githubusercontent.com/PRIVATE/foo/main/mystery/SKILL.md'})))
+        r = s.result()
+        self.assertEqual(r['repofinch']['lookup_attempts'], 0)
+        self.assertEqual(r['repofinch']['slug_matches']['eas-app-stores'], {'path_hints':2,'read_attempt':2})
+        self.assertEqual(r['signals']['eas-app-stores']['read_attempt'], 2)
+        self.assertEqual(r['signals']['tdd']['read_attempt'], 1)
+        self.assertEqual(len(r['source_hints']), 3)
+        self.assertNotIn('private', json.dumps(r).lower())
+        self.assertNotIn('mystery', json.dumps(r))
+
+    def test_no_read_from_mentions(self):
+        s = SkillEvidence(set())
+        s.feed(row(type='message', role='user', content='read /RepoFinch/tdd/SKILL.md'))
+        s.feed(row(type='function_call', name='exec_command', arguments={'cmd':'echo /RepoFinch/tdd/SKILL.md'}))
+        self.assertEqual(s.result()['source_hints'], [])
+
+    def test_display_name_file(self):
+        s = SkillEvidence(set())
+        s.feed(row(type='function_call', name='read', arguments={'path':'/work/RepoFinch EAS App Stores.md'}))
+        self.assertEqual(s.result()['source_hints'][0]['skill'], 'eas-app-stores')
+
+    def test_root_skill_does_not_count_branch_as_skill(self):
+        s = SkillEvidence(set())
+        s.feed(row(type='function_call', name='exec_command',
+                   arguments={'cmd':'curl https://raw.githubusercontent.com/private/tdd/main/SKILL.md'}))
+        r = s.result()
+        self.assertEqual(r['signals'], {'tdd':{'read_attempt':1}})
+        self.assertNotIn('private', json.dumps(r))

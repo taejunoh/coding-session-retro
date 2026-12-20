@@ -4,6 +4,7 @@ from heapq import nlargest
 import re
 
 from retro import parts, TASKS
+from activity import Activity
 
 MARK = re.compile(r'\[retro:(?:verification|device|parallel|progress|checkpoint)\]')
 PROMPT = {
@@ -23,8 +24,12 @@ def snapshot(friction, usage, counts, turns):
                    progress=f['progress_prompt_candidates'], messages=f['user_messages'])
 
 
+MIN_TURNS = 5
+MIN_EVENTS = 20
+
+
 def rates(c):
-    return {key: round(100*c[key]/c[base], 2) if c[base] else None
+    return {key: round(100*c[key]/c[base], 2) if c[base] >= MIN_EVENTS else None
             for key, base in [('progress','messages'), ('errors','calls'), ('repeats','eligible')]}
 
 
@@ -32,6 +37,7 @@ class Turns:
     def __init__(self):
         self.data = {}
         self.prompts = Counter()
+        self.activity = Activity()
         self.active = None
         self.before = self.previous = None
         self.start = Counter()
@@ -40,6 +46,7 @@ class Turns:
     def begin(self, key, totals):
         if isinstance(key, str) and key:
             self.active = key
+            self.activity = Activity()
             self.before = totals
             self.data.setdefault(key, {'turn':len(self.data)+1, 'topic':'other'})
 
@@ -51,6 +58,7 @@ class Turns:
             if re.search(pattern, text, re.I):
                 self.prompts[label] += 1
         if self.active:
+            self.activity.observe(text, request=True)
             task = self.data[self.active]
             if task['topic'] == 'other':
                 task['topic'] = next((k for k, v in TASKS.items() if re.search(v,text,re.I)), 'other')
@@ -66,6 +74,8 @@ class Turns:
         key = p['turn_id']
         task = self.data.setdefault(key, {'turn':len(self.data)+1, 'topic':'other'})
         task['complete'] = True
+        if key == self.active:
+            task.update(self.activity.title())
         ms = p.get('duration_ms')
         if type(ms) is int and ms >= 0:
             task['duration_ms'] = ms
@@ -89,10 +99,21 @@ class Turns:
             trend['since_review'] = dict(now, turns=now['turns'])
             if self.previous is not None:
                 trend['previous_window'] = dict(self.previous, turns=self.previous['turns'])
-                if now['turns'] and self.previous['turns']:
+                trend['insufficient_sample'] = True
+                if min(now['turns'], self.previous['turns']) >= MIN_TURNS:
                     a, b = rates(self.previous), rates(now)
-                    trend['change_percentage_points'] = {
-                        k:round(b[k]-a[k],2) if None not in (a[k], b[k]) else None for k in a}
+                    changes = {k:round(b[k]-a[k],2) for k in a if None not in (a[k], b[k])}
+                    if changes:
+                        trend['change_percentage_points'] = changes
+                        trend['insufficient_sample'] = len(changes) < len(a)
+        example = None
+        if totals['progress'] >= 2:
+            example = dict(before='Any updates?', after='At each milestone, report the result, blocker and next step.')
+        elif self.prompts['continuation'] >= 2:
+            example = dict(before='Continue.', after='Continue the agreed plan, verify each step and stop at approval boundaries.')
+        elif totals['errors'] and not self.prompts['acceptance']:
+            example = dict(before='Fix the issue.', after='Reproduce the failure, make the smallest fix and rerun the same check.')
         return dict(by_tokens=top('tokens'), by_duration=top('duration_ms'),
+                    illustrative_prompt=example,
                     unranked_tokens=totals['tokens']-sum(t.get('tokens',0) for t in work),
                     prompt_signals=self.prompts, trend=trend)

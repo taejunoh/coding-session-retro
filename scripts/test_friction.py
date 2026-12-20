@@ -48,3 +48,28 @@ class FrictionTests(unittest.TestCase):
         submit(52)
         self.assertEqual(self.f.result()['repeats_after_failure'], 1)
         self.assertEqual(self.f.result()['failure_signals'], 3)
+
+    def test_wrappers(self):
+        for n, cmd in enumerate(['await tab.playwright.getByRole("button")',
+                'await tools.exec_command({cmd:"adb shell pm path private.name"})',
+                'await tools.exec_command({cmd:"ls /private"})']):
+            for i in (1,2):
+                self.call(n*2+i, 'js', '', cmd)
+        self.assertEqual(self.f.result()['repeat_categories'],
+                         {'browser':1, 'device':1, 'read_or_search':1})
+
+    def test_intent_is_scoped(self):
+        cmd = 'adb -s PRIVATE shell am start -d market://details?id=example.app'
+        self.call(1,'exec_command', '', cmd)
+        self.call(2,'exec_command', '', cmd.replace('market://', 'https://play.google.com/store/apps/'))
+        self.call(3,'exec_command', '', cmd.replace('PRIVATE', 'PRIVATE2'))
+        self.call(4,'exec_command', '', cmd.replace('example.app', 'another.app'))
+        self.call(5,'exec_command', '', 'sleep 1; '+cmd)
+        self.row('message', role='user', content='new task')
+        self.call(6,'exec_command', '', cmd)
+        self.call(7,'exec_command', '', 'cat /PRIVATE/readme.md')
+        self.call(8,'exec_command', '', 'head -n 2 /PRIVATE/readme.md')
+        self.call(9,'exec_command', '', 'cd new && head -n 3 /PRIVATE/readme.md')
+        r = self.f.result()
+        self.assertEqual(r['same_intent_candidates'], {'play_store_listing':1, 'file_inspection':1})
+        self.assertNotIn('PRIVATE', json.dumps(r))
