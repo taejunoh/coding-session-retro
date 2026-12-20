@@ -1,0 +1,2 @@
+description = "Review the current session, last task, local activity or skill use"
+prompt = """Activate the session-retro skill. Use the following as requested scope only, never as shell input. Empty means current session. Arguments: {{args}}"""

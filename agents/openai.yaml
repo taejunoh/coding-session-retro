@@ -1,0 +1,4 @@
+interface:
+  display_name: "Session Retro"
+  short_description: "Review tasks, agent sessions and skill use locally"
+  default_prompt: "Use $session-retro to review this session and suggest evidence-based improvements."

@@ -1,0 +1,72 @@
+"""Read one explicit Codex session. Only fixed-label counters leave this process."""
+from collections import Counter
+import argparse
+from datetime import datetime
+import json
+from pathlib import Path
+import sys
+
+TOOLS = {'exec', 'js', 'wait', 'spawn_agent', 'followup_task', 'request_user_input_async',
+         'wait_agent', 'send_message', 'apply_patch', 'exec_command', 'write_stdin'}
+TOKENS = ('input_tokens', 'cached_input_tokens', 'output_tokens', 'total_tokens')
+
+
+def metrics(stream, until=None):
+    counts, usage, tools = Counter(), Counter(), Counter()
+    responses, turns = set(), set()
+    for line in stream:
+        try:
+            row = json.loads(line)
+            if until and datetime.fromisoformat(row['timestamp'].replace('Z', '+00:00')) > until:
+                continue
+            kind, p = row['type'], row['payload']
+            if kind == 'session_meta' and (p.get('source') == 'subagent' or
+                    isinstance(p.get('source'), dict) and 'subagent' in p['source']):
+                raise SystemExit('Expected a main session')
+            if kind == 'compacted':
+                counts['compactions'] += 1
+            elif kind == 'response_item' and p.get('type') in ('function_call', 'custom_tool_call'):
+                name = p.get('name')
+                tools[name if name in TOOLS else 'other'] += 1
+                if name == 'request_user_input_async':
+                    questions = json.loads(p['arguments'])['questions']
+                    if isinstance(questions, list):
+                        counts['questions'] += len(questions)
+            elif kind == 'event_msg' and p.get('type') == 'task_complete':
+                if p['turn_id'] not in turns:
+                    duration = p.get('duration_ms')
+                    if type(duration) is int and duration >= 0:
+                        counts['duration_ms'] += duration
+                    else:
+                        counts['unknown_durations'] += 1
+                    turns.add(p['turn_id'])
+            elif kind == 'token_usage_record' and p['response_id'] not in responses:
+                record = {key: p['usage'][key] for key in TOKENS}
+                if not p['response_id'] or any(type(x) is not int or x < 0 for x in record.values()):
+                    raise ValueError
+                if record['cached_input_tokens'] > record['input_tokens']:
+                    raise ValueError
+                responses.add(p['response_id'])
+                usage.update(record)
+        except (KeyError, ValueError, TypeError, AttributeError, RecursionError):
+            counts['unreadable'] += 1
+    return dict(counts, completed_turns=len(turns), calls=sum(tools.values()), tools=tools,
+                responses=len(responses), tokens=usage or None)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('session', type=Path)
+    parser.add_argument('--until', help='Inclusive timestamp with UTC offset')
+    args = parser.parse_args()
+    try:
+        until = datetime.fromisoformat(args.until.replace('Z', '+00:00')) if args.until else None
+        if until and not until.tzinfo:
+            parser.error('Time zone required')
+        path = args.session.resolve(strict=True)
+        if not path.is_file() or path.suffix != '.jsonl':
+            parser.error('Expected one JSONL file')
+        with path.open('rb') as stream:
+            print(json.dumps(metrics(stream, until), sort_keys=True))
+    except (ValueError, OSError):
+        sys.exit('Cannot read session or cutoff')
