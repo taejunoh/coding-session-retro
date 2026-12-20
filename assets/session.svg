@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-labelledby="title description">
+  <title id="title">Expired login session — synthetic replay</title>
+  <desc id="description">The same test failed twice before an edit and passed afterward. The rest of the login suite is unverified.</desc>
+  <defs>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#424652"/></pattern>
+    <g id="fail">
+      <circle r="25" fill="#ff9a87"/>
+      <path d="M-7 -7 7 7M7 -7 -7 7" stroke="#22212c" stroke-width="5" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <rect width="960" height="330" rx="20" fill="#171921"/>
+  <path d="M0 80H960V232H0Z" fill="url(#dots)"/>
+  <g font-family="Menlo,Consolas,monospace" fill="#e8e9ee">
+    <path d="M35 31l10 9-10 9m15 0h12" fill="none" stroke="#b8ed88" stroke-width="4" stroke-linejoin="round"/>
+    <text x="78" y="48" font-size="23" font-weight="bold">Expired login session</text>
+    <text x="924" y="46" text-anchor="end" font-size="16" fill="#bdc1d0" letter-spacing="1">SYNTHETIC REPLAY</text>
+    <path stroke="#383c48" d="M0 79H960M0 232H960"/>
+    <path d="M125 140H835" stroke="#777e92" stroke-width="3"/>
+    <path d="M231 133l8 7-8 7m236-14 8 7-8 7m236-14 8 7-8 7" stroke="#afb4c4" stroke-width="3" fill="none"/>
+    <use href="#fail" x="125" y="140"/><use href="#fail" x="361" y="140"/>
+    <rect x="572" y="115" width="50" height="50" rx="12" fill="#b1b5ff"/>
+    <path d="M589 132l-8 8 8 8m16-16 8 8-8 8m-5-20-6 24" fill="none" stroke="#202235" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cx="835" cy="140" r="25" fill="#b8ed88"/>
+    <path d="M824 140l8 8 14-17" stroke="#182719" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <g text-anchor="middle" font-weight="bold" font-size="21">
+      <text x="125" y="202">Test failed</text><text x="361" y="202">Same failure</text>
+      <text x="597" y="202">Code edit</text><text x="835" y="202">Test passed</text>
+    </g>
+    <text x="35" y="289" fill="#b8ed88" font-size="19" font-weight="bold">NEXT CHECK</text>
+    <text x="190" y="289" font-size="23" font-family="Helvetica,Arial,sans-serif">Run the full login suite before merging.</text>
+  </g>
+</svg>
