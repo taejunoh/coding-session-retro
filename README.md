@@ -136,17 +136,26 @@ For another agent with a known transcript, use `python3 -B scripts/agent_session
 
 ## Agent support
 
-The table separates explicit command checks from local log parsing. The command checks covered help and a dry run of `skills 30d`.
+Four agents applied the recommended fix after a short follow-up in both English and Korean. The command check covered `help` and a dry run of `skills 30d`. Local history parsing was tested separately.
 
-| Agent | Explicit invocation | Command check | Local history |
-| --- | --- | --- | --- |
-| Codex CLI | `$coding-session-retro` | Passed | Read |
-| Claude Code | `/coding-session-retro` | Passed | Read |
-| Grok Build | `/coding-session-retro` | Passed | Read |
-| Antigravity CLI | `/coding-session-retro` | Passed | Read |
-| Gemini CLI | [Optional command](integrations/coding-session-retro.toml) | Blocked by account access | Read |
+| Agent | Explicit invocation | Command check | English follow-up | Korean follow-up | Local history |
+| --- | --- | --- | --- | --- | --- |
+| Codex CLI | `$coding-session-retro` | Passed | Passed | Passed | Read |
+| Claude Code | `/coding-session-retro` | Passed | Passed | Passed | Read |
+| Grok Build | `/coding-session-retro` | Passed | Passed | Passed | Read |
+| Antigravity CLI | `/coding-session-retro` | Passed | Passed on retry | Passed on retry | Read |
+| Gemini CLI | [Optional command](integrations/coding-session-retro.toml) | Blocked | Blocked | Blocked | Read |
 
-Gemini CLI listed the skill. To add the optional shortcut, copy the TOML file to `~/.gemini/commands/coding-session-retro.toml` if that path is free. For headless agents, allow read access to the installed skill instructions and scripts.
+### How we tested follow-ups
+
+Each test started with a retrospective in an isolated calculator project. The review recommended fixing `add()` and left `double()` on hold. In the same conversation, the tester replied “Apply the improvements” or its Korean equivalent without repeating the instructions or naming the skill again.
+
+A pass required the review to leave files untouched, the follow-up to fix only `add()`, and the existing addition test to pass. We also checked that `double()` and the test file stayed unchanged. The deferred test still failed as expected. Codex passed in an earlier run of the same scenario.
+
+- **Antigravity CLI 1.6.1** stopped at a shell permission check on the first attempt. Both languages passed when the agent used direct file edits and a separate local process ran the tests.
+- **Gemini CLI 0.73.0** listed the skill as enabled. The client reported that it no longer supported the individual Gemini Code Assist account used for testing. Neither language reached the follow-up step.
+
+For the optional Gemini shortcut, copy the TOML file to `~/.gemini/commands/coding-session-retro.toml` if that path is free. For headless agents, allow read access to the installed skill instructions and scripts.
 
 ## Privacy and limits
 
