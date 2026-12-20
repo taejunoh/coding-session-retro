@@ -1,6 +1,6 @@
 ---
 name: coding-session-retro
-description: "Review coding sessions, find recurring mistakes, and see which skills your coding agents used. Run a retrospective on a task, a session, or daily, weekly and monthly activity across local agent histories. Use notes alone for a brief review of the current session. Supports Korean requests including 작업 회고해줘, 이번 세션 회고해줘, 오늘 회고해줘, 주간 회고해줘, 월간 회고해줘, 스킬 회고해줘. Exclude routine status checks and code reviews."
+description: "Review coding sessions, find recurring mistakes, and see which skills your coding agents used. Run a retrospective on a task, a session, or daily, weekly and monthly activity across local agent histories. For a brief session review use only the notes provided. Supports Korean requests including 작업 회고해줘, 이번 세션 회고해줘, 오늘 회고해줘, 주간 회고해줘, 월간 회고해줘, 스킬 회고해줘. Exclude routine status checks and code reviews."
 ---
 
 # Coding Session Retro
