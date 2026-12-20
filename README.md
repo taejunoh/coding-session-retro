@@ -30,8 +30,9 @@ After finishing a small task, try this prompt.
 
 Type the command in your agent’s chat. In Codex, replace `/coding-session-retro` with `$coding-session-retro`.
 
-| Command | What it reviews |
+| Command | Purpose |
 | --- | --- |
+| `/coding-session-retro apply` | Apply eligible actions from the immediately preceding review |
 | `/coding-session-retro task` | The last task, from request to verification |
 | `/coding-session-retro` or `/coding-session-retro brief` | A short review of this session |
 | `/coding-session-retro detailed` | Full evidence, rankings and changes since the last review |
@@ -43,6 +44,21 @@ Type the command in your agent’s chat. In Codex, replace `/coding-session-retr
 | `/coding-session-retro help` | Available options, without scanning history |
 
 Task reviews use your visible conversation. Session reviews also check the current local transcript when it can be identified safely. Ask for “visible notes only” to skip local history. History reports require **Python 3.10+** and local shell access. Install `zstd` if you want to include compressed JSONL files.
+
+## Act on a review
+
+Reviews leave your project unchanged. In the same chat, reply directly to the review in English or Korean. You can use everyday language without repeating the plan.
+
+| Reply | Scope |
+| --- | --- |
+| “Apply the improvements” | Implement and test supported local fixes |
+| “Show me the plan only” | Describe proposed changes without editing |
+| “Apply only #1” | Work on the first recommendation only |
+| “Improve the workflow only” | Leave product behavior unchanged |
+
+For example, a review might flag a missing regression test and a pending production release. A follow-up can add and run the test. The release stays on hold. The agent checks current files and skips fixes already in place.
+
+Keep the project and review in context. If your agent misses the short reply, use `$coding-session-retro apply` in Codex or `/coding-session-retro apply` where supported. The skill does not monitor messages in the background. The agent needs workspace write access for edits. Global changes, paid services, publishing and destructive operations require separate authorization.
 
 ## Brief or detailed?
 
