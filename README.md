@@ -1,70 +1,119 @@
 # session-retro
 
-Turn a coding session into a short review of what worked, what went wrong, and what to try next. Review one task from the conversation or look for recurring patterns across local coding agent histories.
+A retrospective skill for coding agents. Ask what slowed down a fix, which checks you skipped, or how often your agent used a skill across projects. Get a short list of changes to try in your next session.
+
+![TDD activity in three synthetic sessions. Two recorded a skill file read attempt, one recorded a skill tool call, and two recorded a check command.](assets/demo.gif)
+
+[Run the demo](#try-it-without-an-agent) · [Install the skill](#install) · [See the commands](#choose-a-scope) · [Check what gets read](#privacy-and-limits)
+
+The demo shows why these distinctions matter. Two sessions recorded a test command. Did either test fail before the fix and pass afterward? The logs in this example leave that question open. The bars visualize real scanner output from [three synthetic sessions](examples/demo.py).
 
 ## Install
+
+Run this in the project where you want to use the skill. Choose your agent when prompted, then start a fresh session.
 
 ```sh
 npx skills add taejunoh/session-retro --skill session-retro
 ```
 
-Select your agent in the installer. Alternatively, copy this repository into the agent’s skills directory as `session-retro`, keeping `SKILL.md`, `agents/` and `scripts/` together. Start a fresh session after installing.
+For a first review, finish a small task and ask in English or Korean.
 
-Task and session reviews use the visible conversation. History reports require Python 3.10 or newer. The Python helpers use the standard library. Install the optional `zstd` executable to include compressed JSONL logs.
+> Review the task we just finished. What did we verify, what are we assuming, and what should we check first next time?
 
-## Ask for a review
+> 방금 작업 회고해줘. 확인한 사실과 추측을 구분하고 다음에 가장 먼저 확인할 걸 알려줘.
 
-> Do a retrospective on the task we just completed. What should we check earlier next time?
+**Example response** for a login fix that took two retries
 
-> 이번 세션 회고해줘. 반복된 실수와 다음에 할 일을 정리해줘.
+> Unit tests passed. We retried twice without checking our assumption about the saved session. The original failure happened on a phone, and we haven’t tested there yet.
+>
+> Next time, try the same login on the affected device with and without a saved session before changing the code.
 
-For explicit invocation use `$session-retro` in Codex CLI and `/session-retro` in Claude Code, Grok Build and Antigravity CLI.
+### Choose a scope
 
-| Example | Scope |
+Type the command in your agent’s chat. In Codex, replace `/session-retro` with `$session-retro`.
+
+| Command | What it reviews |
 | --- | --- |
-| `/session-retro` | Current conversation |
-| `/session-retro task` | Last task only |
-| `/session-retro today` | Today across available local sessions |
-| `/session-retro week` | Today and the six preceding local dates |
-| `/session-retro month` | Current calendar month to date |
-| `/session-retro skills` | Skill usage over the last seven dates |
-| `/session-retro skills 30d` | Skill usage over the last 30 dates |
-| `/session-retro help` | Show options without scanning |
+| `/session-retro task` | The last task, from request to verification |
+| `/session-retro` | The current conversation, including unfinished work |
+| `/session-retro today` | Today’s activity across local projects and agents |
+| `/session-retro week` | Recurring issues over the last seven local dates |
+| `/session-retro month` | The current calendar month to date |
+| `/session-retro skills` | Skill calls and file reads over the last seven dates |
+| `/session-retro skills 30d` | The same report for 30 days |
+| `/session-retro help` | Available options, without scanning history |
 
-In Codex, for example, type `$session-retro skills 30d`. Gemini CLI users can optionally copy [session-retro.toml](integrations/session-retro.toml) into `~/.gemini/commands/` for the slash command.
+Task and session reviews use the conversation you already have. History reports require **Python 3.10+** and local shell access. Install `zstd` if you want to include compressed JSONL files.
 
-## What a review looks like
+## Try it without an agent
 
-Suppose a login fix took two retries, unit tests passed, and nobody checked a physical device. A useful review might read as follows.
-
-- **Verified** — Unit tests passed. Device behavior remains unknown.
-- **Friction** — Both retries used the same unverified assumption.
-- **Next step** — Reproduce the original failure on a device and compare expected and observed behavior before changing the fix again.
-
-## Local analysis
-
-Run these from the skill directory to inspect the counters directly.
+The demo creates temporary sample logs, runs the same [scanner](scripts/retro.py) the skill uses, and removes the samples. It never opens your session history. You only need Git and Python.
 
 ```sh
-python3 -B scripts/retro.py today
+git clone https://github.com/taejunoh/session-retro.git
+cd session-retro
+python3 -B examples/demo.py
+```
+
+You should see three sessions, with two file read attempts, one skill call and two check commands. The counts overlap. One session can contain several signals.
+
+### Inspect your own history
+
+From the checkout, run one of these commands. The scanner prints JSON lines. Your agent can interpret the counters alongside the context you provide.
+
+```sh
+# Review only Codex activity from today
+python3 -B scripts/retro.py today --agent codex
+
+# Break down the last seven days by session
 python3 -B scripts/retro.py week --details
-python3 -B scripts/retro.py skills --days 30 --agent codex
-python3 -B scripts/retro.py skills --skill tdd
+
+# Look for TDD usage over the last 30 days
+python3 -B scripts/retro.py skills --skill tdd --days 30
 ```
 
-The scanner reads supported local history formats for Codex, Claude Code, Gemini CLI, Grok Build and Antigravity CLI. Use `--agent` or `--project` to narrow the scan. The project filter accepts the working directory basename or a reported project pseudonym. Large histories can take several minutes.
+Limit a report to one project with `--project` followed by the working directory’s name or the project identifier from a previous report. A project can appear as unknown when the agent omits its working directory.
 
-- The helpers make no network requests. Your coding agent may send summaries to its model provider and use your plan or API quota.
-- Output includes counts, skill names and pseudonymous identifiers. Review it before sharing. The scanner omits raw prompts, command bodies and conversation text.
-- Missing histories, unsupported formats, excluded subagents and skipped records limit coverage. A skill read or invocation attempt does not establish success. Counters alone cannot show whether a skill caused an improvement.
-- For a single Codex main session, `python3 -B scripts/session_metrics.py /path/to/session.jsonl` summarizes available token and tool counters. Token totals include cached context and do not determine billing.
+<details>
+<summary>How to read the counters</summary>
 
-## Verification
+| Field | Meaning |
+| --- | --- |
+| `coverage` | Recognized sessions, skipped files and parsing issues |
+| `events` | Recorded events, including repeated attempts |
+| `skill_sessions` | Distinct sessions per skill and signal |
+| `called:tdd` | An explicit attempt to invoke the TDD skill |
+| `read_attempt:tdd` | An attempt to open its instructions, possibly for research |
+| `check_commands` | Recognized test or check commands. Verify their exit status separately. |
+| `installed_candidates` | Skill names found in user and shared directories. Project and plugin inventories may differ. |
 
-Command help and 30-day skill report routing were tested in Codex, Claude Code, Grok Build and Antigravity CLI. Gemini CLI listed the skill, but account restrictions prevented a live model test. Scanner checks use synthetic records. Use this command to run them.
+For one Codex main session, run `python3 -B scripts/session_metrics.py /path/to/session.jsonl`. It reports available token, duration and tool counters. Time can include waits, and cached tokens count toward totals. These figures cannot establish billing.
 
-```sh
-python3 -B -m unittest discover -s scripts
-```
+</details>
+
+## Agent support
+
+The table separates explicit command checks from local log parsing. The command checks covered help and a dry run of `skills 30d`.
+
+| Agent | Explicit invocation | Command check | Local history |
+| --- | --- | --- | --- |
+| Codex CLI | `$session-retro` | Passed | Read |
+| Claude Code | `/session-retro` | Passed | Read |
+| Grok Build | `/session-retro` | Passed | Read |
+| Antigravity CLI | `/session-retro` | Passed | Read |
+| Gemini CLI | [Optional command](integrations/session-retro.toml) | Blocked by account access | Read |
+
+Gemini CLI listed the skill. To add the optional shortcut, copy the TOML file to `~/.gemini/commands/session-retro.toml` if that path is free. For headless agents, allow read access to the installed skill instructions and scripts.
+
+## Privacy and limits
+
+- The Python helpers read local files and make no network requests. Your agent may send summaries to its model provider and use your plan or API quota.
+- Reports include skill names, counts and pseudonymous identifiers. Review them before sharing. The scanner omits raw prompts, command bodies and conversation text.
+- Reports cover recognized events in supported local formats. Missing logs, changed formats and excluded subagents can affect totals. Large histories can take several minutes.
+- The [skill instructions](SKILL.md) ask the agent to propose changes and leave project files, rules and memory untouched unless you request an edit.
+
+## Contributing
+
+Run `python3 -B -m unittest discover -s scripts` before submitting a change. For a new log format, include a small synthetic record and its expected counters. Keep real transcripts and credentials out of issues and pull requests.
 
 [MIT License](LICENSE)
