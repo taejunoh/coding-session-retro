@@ -41,7 +41,19 @@ Type the command in your agent’s chat. In Codex, replace `/coding-session-retr
 | `/coding-session-retro skills 30d` | The same report for 30 days |
 | `/coding-session-retro help` | Available options, without scanning history |
 
-Task and session reviews use the conversation you already have. History reports require **Python 3.10+** and local shell access. Install `zstd` if you want to include compressed JSONL files.
+Task reviews use your visible conversation. Session reviews also check the current local transcript when it can be identified safely. Ask for “visible notes only” to skip local history. History reports require **Python 3.10+** and local shell access. Install `zstd` if you want to include compressed JSONL files.
+
+## What a session review checks
+
+- Where repeated work, failed commands or requests for progress suggest a detour
+- Which project instructions applied and what evidence shows they were followed
+- Whether delegated work overlapped and where dependencies required a wait
+- Which skills were invoked, which instructions were opened and which relevant skills may have been missed
+- Whether the next steps from the previous review have supporting evidence
+
+For example, if you see three failed checks and two identical retries, look for a changed input, environment or hypothesis before running the check again. A failing test can also be a deliberate part of TDD.
+
+The review can tag a proposed change with `[retro:verification]`, `[retro:device]`, `[retro:parallel]` or `[retro:progress]`. Later Codex reviews count related signals after the latest tag in the same conversation. Verify the outcome before marking a change complete. For a different session, supply the previous recommendations yourself. The skill keeps no separate database.
 
 ## Try it without an agent
 
@@ -85,7 +97,11 @@ Limit a report to one project with `--project` followed by the working directory
 | `check_commands` | Recognized test or check commands. Verify their exit status separately. |
 | `installed_candidates` | Skill names found in user and shared directories. Project and plugin inventories may differ. |
 
-For one Codex main session, run `python3 -B scripts/session_metrics.py /path/to/session.jsonl`. It reports available token, duration and tool counters. Time can include waits, and cached tokens count toward totals. These figures cannot establish billing.
+In Codex, `python3 -B scripts/session_metrics.py --current` matches the thread ID and ends at the previous completed turn. If identification fails, the skill uses visible context only. For a closed Codex main session, run `python3 -B scripts/session_metrics.py /path/to/session.jsonl`. It reports available token, duration and tool counters. Time can include waits, and cached tokens count toward totals. These figures cannot establish billing.
+
+Use `--until` with an ISO timestamp including the UTC offset to reproduce an earlier report. Exact repeats cover a window of 50 distinct comparable inputs, excluding common polling calls. Progress prompts, failures, rule topics and subsequent checks are heuristic signals. Worker outputs can be missing and observed overlap is an estimate.
+
+For another agent with a known transcript, use `python3 -B scripts/agent_session.py claude /path/to/session.jsonl`, substituting `gemini`, `grok` or `antigravity` as needed. This reads a single JSON or JSONL file and reports available event counts, prompt patterns and skill signals. One file may only cover part of a session. Automatic thread resolution, detailed retry, marker, delegation and token counters currently require Codex.
 
 </details>
 
