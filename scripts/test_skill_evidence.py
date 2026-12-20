@@ -41,3 +41,30 @@ class EvidenceTest(unittest.TestCase):
         s.feed(row(type='function_call', name='read', arguments={'path':'/logo-design/SKILL.md'}))
         self.assertEqual(s.result()['requests_without_same_turn_signal'], {'logo-design':1})
         self.assertEqual(s.result()['unmatched_before_first_observed_use'], {'logo-design':1})
+
+    def test_catalog_is_independent_of_usage(self):
+        s = SkillEvidence(set())
+        s.feed(row(type='message', role='user', content='https://repofinch.com/repos/owner/logo-design?private'))
+        s.feed(row(type='custom_tool_call', name='exec', call_id='a',
+                   input='await tools.mcp__codex_apps__repofinch__read_catalog({})'))
+        s.feed(row(type='custom_tool_call_output', call_id='a',
+                   output='{"repo":"owner/hidden-project","skillId":"tdd"}'))
+        self.assertEqual(s.result()['signals'], {})
+        s.feed(row(type='function_call', name='Skill', arguments={'skill':'tdd'}))
+        s.feed(row(type='function_call', name='read', arguments={'path':'/private/logo-design/SKILL.md'}))
+        report = s.result()['repofinch']
+        self.assertEqual(report['lookup_attempts'], 1)
+        self.assertEqual(report['slug_matches']['tdd'], {'called':1, 'catalog_hits':1})
+        self.assertEqual(report['slug_matches']['logo-design'], {'link_mentions':1, 'read_attempt':1})
+        for label in ('private', 'owner', 'hidden-project'):
+            self.assertNotIn(label, json.dumps(s.result()))
+
+    def test_bounded_and_unrelated_output(self):
+        s = SkillEvidence(set())
+        s.feed(row(type='function_call_output', call_id='unmatched', output='{"skillId":"tdd"}'))
+        self.assertEqual(s.result()['repofinch']['candidates'], 0)
+        s.feed(row(type='message', role='assistant',
+                   content=' '.join('https://repofinch.com/repos/u/repo%d' % i for i in range(300))))
+        report = s.result()['repofinch']
+        self.assertEqual(len(report['slug_matches']), 12)
+        self.assertEqual(report['skipped_hits'], 44)

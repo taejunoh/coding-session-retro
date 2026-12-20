@@ -44,6 +44,8 @@ class Friction:
     def __init__(self):
         self.recent = {}
         self.pending = {}
+        self.repeat_kinds = Counter()
+        self.last_output = {}
         self.failed = set()
         self.active = set()
         self.count = Counter()
@@ -78,13 +80,21 @@ class Friction:
             return
         if t in ('function_call', 'custom_tool_call'):
             name = str(p.get('name')).split('.')[-1]
-            key = fingerprint(name, unpack(p.get('arguments', p.get('input'))))
+            args = unpack(p.get('arguments', p.get('input')))
+            key = fingerprint(name, args)
             previous = None
             if key:
                 self.count['comparable'] += 1
                 previous = self.recent.pop(key, None)
                 if previous:
                     self.count['repeats'] += 1
+                    body = str(args)[:4096]
+                    label = next((k for k,v in (
+                        ('verification', r'\b(?:test|pytest|unittest|build)\b|git diff --check'),
+                        ('read_or_search', r'\b(?:cat|head|tail|rg|grep|sed|find)\s'),
+                        ('status', r'git status|git diff|git log'),
+                        ('edit', r'apply_patch|write_text')) if re.search(v, body)), 'other')
+                    self.repeat_kinds[label] += 1
                     if previous[1]:
                         self.count['after_failure'] += 1
                 if key in self.failed:
@@ -93,6 +103,7 @@ class Friction:
                 if len(self.recent) > 50:
                     oldest = next(iter(self.recent))
                     self.failed.discard(oldest)
+                    self.last_output.pop(oldest, None)
                     self.recent.pop(oldest)
             self.pending[cid] = (key, name, bool(key and previous and previous[1]))
             if len(self.pending) > 256:
@@ -103,6 +114,11 @@ class Friction:
             self.count['matched'] += 1
             if key:
                 self.failed.discard(key)
+                if isinstance(output, str) and output and self.recent.get(key, (None,))[0] == cid:
+                    digest = sha256(output.encode('utf8', 'replace')).digest()
+                    if self.last_output.get(key) == digest:
+                        self.count['same_output'] += 1
+                    self.last_output[key] = digest
             if FAIL.search(str(output)[:2048]):
                 self.count['failures'] += 1
                 if key and self.recent.get(key) == (cid, False):
@@ -155,6 +171,7 @@ class Friction:
         u = self.prompts['message'] or self.prompts['user_message']
         return dict(matched_outputs=c['matched'], failure_signals=c['failures'],
                     comparable_calls=c['comparable'], exact_repeats_last_50=c['repeats'],
+                    repeat_categories=dict(self.repeat_kinds), repeated_identical_output=c['same_output'],
                     repeats_after_failure=c['after_failure'],
                     repeats_after_two_failures=c['after_two_failures'], user_messages=u['messages'],
                     progress_prompt_candidates=u['progress'],

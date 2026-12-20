@@ -33,7 +33,8 @@ Type the command in your agent’s chat. In Codex, replace `/coding-session-retr
 | Command | What it reviews |
 | --- | --- |
 | `/coding-session-retro task` | The last task, from request to verification |
-| `/coding-session-retro` | The current conversation, including unfinished work |
+| `/coding-session-retro` or `/coding-session-retro brief` | A short review of this session |
+| `/coding-session-retro detailed` | Full evidence, rankings and changes since the last review |
 | `/coding-session-retro today` | Today’s activity across local projects and agents |
 | `/coding-session-retro week` | Recurring issues over the last seven local dates |
 | `/coding-session-retro month` | The current calendar month to date |
@@ -42,6 +43,18 @@ Type the command in your agent’s chat. In Codex, replace `/coding-session-retr
 | `/coding-session-retro help` | Available options, without scanning history |
 
 Task reviews use your visible conversation. Session reviews also check the current local transcript when it can be identified safely. Ask for “visible notes only” to skip local history. History reports require **Python 3.10+** and local shell access. Install `zstd` if you want to include compressed JSONL files.
+
+## Brief or detailed?
+
+Start with the short review. Try `$coding-session-retro detailed` in Codex to investigate where time went. Both modes use local Python and the same session boundary. No separate model, network lookup or database is required by the scanner.
+
+The detailed Codex report ranks up to five completed turns each by recorded tokens and elapsed time. Turn numbers and broad topics protect private text. Cached input counts toward tokens. Tool output length is measured in characters. Neither metric gives a bill.
+
+- Repeated calls are grouped by purpose. Identical output can also indicate a legitimate recheck.
+- Delegation windows start at a request and end at observed completion. Overlap is the share of their union covered by at least two windows. Wait time uses a separate union. Both can include delays. Repeated assignment text is a lead for inspection.
+- RepoFinch links and locally recorded catalog hits are matched to later reads and calls by slug. Results are sampled, unfamiliar labels are pseudonymous and collections can be ambiguous. The scanner does not fetch the catalog.
+- Prompt patterns highlight constraints, completion criteria and short continuation requests. Compare them with corrections before recommending changes.
+- Tagged reviews split the same session into intervals. The next review compares progress requests per message, failure signals per matched tool output and repeats per eligible input in percentage points. No new work means no change estimate.
 
 ## What a session review checks
 
@@ -101,7 +114,7 @@ In Codex, `python3 -B scripts/session_metrics.py --current` matches the thread I
 
 Use `--until` with an ISO timestamp including the UTC offset to reproduce an earlier report. Exact repeats cover a window of 50 distinct comparable inputs, excluding common polling calls. Progress prompts, failures, rule topics and subsequent checks are heuristic signals. Worker outputs can be missing and observed overlap is an estimate.
 
-For another agent with a known transcript, use `python3 -B scripts/agent_session.py claude /path/to/session.jsonl`, substituting `gemini`, `grok` or `antigravity` as needed. This reads a single JSON or JSONL file and reports available event counts, prompt patterns and skill signals. One file may only cover part of a session. Automatic thread resolution, detailed retry, marker, delegation and token counters currently require Codex.
+For another agent with a known transcript, use `python3 -B scripts/agent_session.py claude /path/to/session.jsonl`, substituting `gemini`, `grok` or `antigravity` as needed. This reads a single JSON or JSONL file and reports available event counts, prompt patterns and skill signals. One file may only cover part of a session. Both response lengths are available across agents. Automatic thread resolution, rankings, detailed retry, RepoFinch matches, trends and delegation timing currently require Codex.
 
 </details>
 
