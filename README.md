@@ -4,8 +4,21 @@
 Review retries, spot gaps in testing and choose which fixes to apply.</p>
 
 <p align="center">
-  <a href="#install">Install</a> · <a href="#try-it-without-an-agent">Try offline</a> · <a href="#agent-support">Agent support</a> · <a href="docs/reports.md">Report guide</a> · <a href="LICENSE">MIT</a>
+  <a href="#install"><img src="assets/install.svg" alt="Install" height="40"></a>
+  <a href="#try-it-without-an-agent"><img src="assets/demo.svg" alt="Try demo" height="40"></a>
+  <a href="docs/reports.md"><img src="assets/guide.svg" alt="Documentation" height="40"></a>
 </p>
+
+<p align="center">
+  <a href="https://github.com/taejunoh/coding-session-retro/actions/workflows/tests.yml"><img src="https://github.com/taejunoh/coding-session-retro/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests on main"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-556177" alt="MIT license"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/python-3.10%2B-326893" alt="Python 3.10+"></a>
+  <a href="#privacy-and-limits"><img src="https://img.shields.io/badge/analysis-local-28705b" alt="Local analysis"></a>
+  <a href="https://repofinch.com/repos/taejunoh/coding-session-retro"><img src="https://img.shields.io/badge/RepoFinch-b43e0d" alt="RepoFinch"></a>
+  <a href="https://skills.sh/taejunoh/coding-session-retro/coding-session-retro"><img src="https://img.shields.io/badge/Skills.sh-383c49" alt="Skills.sh"></a>
+</p>
+
+<p align="center"><a href="#agent-support">Compare agent support</a></p>
 
 [![Synthetic login test replay. The same test failed twice, then passed after an edit. Next check: run the full login suite before merging.](assets/session.svg)](#try-it-without-an-agent)
 
@@ -94,11 +107,11 @@ Four agents applied the recommended fix after a short follow-up in both English 
 
 | Agent | Explicit invocation | Command check | English follow-up | Korean follow-up | Local history |
 | --- | --- | --- | --- | --- | --- |
-| Codex CLI | `$coding-session-retro` | Passed | Passed | Passed | Read |
-| Claude Code | `/coding-session-retro` | Passed | Passed | Passed | Read |
-| Grok Build | `/coding-session-retro` | Passed | Passed | Passed | Read |
-| Antigravity CLI | `/coding-session-retro` | Passed | Passed on retry | Passed on retry | Read |
-| Gemini CLI | [Optional command](integrations/coding-session-retro.toml) | Blocked | Blocked | Blocked | Read |
+| <img src="assets/agents/codex.svg" width="22" height="22" align="absmiddle" alt=""> Codex CLI | `$coding-session-retro` | Passed | Passed | Passed | Read |
+| <img src="assets/agents/claude.svg" width="22" height="22" align="absmiddle" alt=""> Claude Code | `/coding-session-retro` | Passed | Passed | Passed | Read |
+| <img src="assets/agents/grok.svg" width="22" height="22" align="absmiddle" alt=""> Grok Build | `/coding-session-retro` | Passed | Passed | Passed | Read |
+| <img src="assets/agents/antigravity.svg" width="22" height="22" align="absmiddle" alt=""> Antigravity CLI | `/coding-session-retro` | Passed | Passed on retry | Passed on retry | Read |
+| <img src="assets/agents/gemini.svg" width="22" height="22" align="absmiddle" alt=""> Gemini CLI | [Optional command](integrations/coding-session-retro.toml) | Blocked | Blocked | Blocked | Read |
 
 Antigravity passed with direct file edits and separate test execution. Gemini CLI 0.73.0 listed the skill but blocked the individual account used for testing. [Test details and Gemini setup](docs/reports.md#how-we-tested-follow-ups).
 
@@ -113,4 +126,4 @@ Antigravity passed with direct file edits and separate test execution. Gemini CL
 
 Run `python3 -B -m unittest discover -s scripts` before submitting a change. For a new log format, include a small synthetic record and its expected counters. Keep real transcripts and credentials out of issues and pull requests.
 
-[MIT License](LICENSE)
+[MIT License](LICENSE) · Agent logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) ([MIT](assets/agents/LICENSE)).
