@@ -178,6 +178,9 @@ def main():
             if not f.name.endswith(('.json','.jsonl','.jsonl.zst')) or f.is_symlink() or not f.is_file():
                 continue
             try:
+                if not f.resolve().is_relative_to(folder.resolve()):
+                    stats['outside_source_skipped']+=1
+                    continue
                 if dt.date.fromtimestamp(f.stat().st_mtime)<start:
                     continue
                 stats['files']+=1
@@ -231,6 +234,10 @@ def main():
         total=collections.Counter()
         usage=collections.Counter()
         projects=collections.Counter()
+        names={p.parent.name for base in (HOME/install, HOME/'.agents/skills') for p in base.glob('*/SKILL.md') if safe(p.parent.name)}
+        allowed={name.lower():name for name in names}
+        if safe(args.skill):
+            allowed[args.skill.lower()]=args.skill
         for rec in sessions.values():
             c=rec['counts']
             fallback=c.pop('fallback_user',0)
@@ -238,6 +245,14 @@ def main():
                 c['user_events']=fallback
             if args.skill and not any(k.partition(':')[2].split(':')[-1].lower()==args.skill.lower() for k in c if k.startswith(('called:','read_attempt:'))):
                 continue
+            # Transcript labels can contain instructions even if they are valid slugs.
+            # Only emit names established independently of the transcript.
+            for key in list(c):
+                if key.startswith(('called:', 'read_attempt:')):
+                    action, _, raw=key.partition(':')
+                    name=allowed.get(raw.lower()) or allowed.get(raw.split(':')[-1].lower())
+                    count=c.pop(key)
+                    c[action+':'+(name or 'ref-'+ident(raw))]+=count
             stats['sessions']+=1
             projects[rec['project']]+=1
             total.update(c)
@@ -246,7 +261,6 @@ def main():
                 print(json.dumps(dict(rec,agent=agent,days=sorted(rec['days']))))
         out=dict(agent=agent,available=folder.is_dir(),coverage=stats,events=total,skill_sessions=usage,projects=projects)
         if args.inventory or args.mode=='skills':
-            names={p.parent.name for base in (HOME/install, HOME/'.agents/skills') for p in base.glob('*/SKILL.md') if safe(p.parent.name)}
             out['installed_candidates']=sorted(names)
         print(json.dumps(out))
 

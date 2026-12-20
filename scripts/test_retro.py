@@ -42,6 +42,29 @@ class ScannerTest(unittest.TestCase):
             self.assertEqual(result['coverage']['sessions'], expected)
             self.assertEqual(result['coverage']['subagent_files_excluded'], 1)
 
+    def test_untrusted_labels_are_aliases_in_details_and_totals(self):
+        self.write('.claude/skills/demo/SKILL.md', [])
+        blocks = [dict(type='tool_use', name='Skill', input=dict(skill='PRIVATE_FIXTURE:demo')),
+                  dict(type='tool_use', name='Skill', input=dict(skill='PRIVATE_FIXTURE')),
+                  dict(type='tool_use', name='Read', input=dict(file_path='/PRIVATE_FIXTURE/SKILL.md'))]
+        self.write('.claude/projects/a/example.jsonl', [
+            dict(type='assistant', timestamp=date.today().isoformat() + 'T12:00:00',
+                 message=dict(content=blocks))])
+        _, detail, summary = self.scan('skills', '--agent', 'claude', '--details')
+        self.assertEqual(summary['skill_sessions']['called:demo'], 1)
+        alias = next(key for key in detail['counts'] if key.startswith('called:ref-'))
+        self.assertEqual(summary['events'][alias], 1)
+        self.assertEqual(summary['skill_sessions'][alias.replace('called:', 'read_attempt:')], 1)
+
+    def test_skip_redirected_project(self):
+        self.write('outside/example.jsonl', [dict(type='user', timestamp=date.today().isoformat()+'T12:00:00')])
+        projects = self.home / '.claude/projects'
+        projects.mkdir(parents=True)
+        (projects / 'redirect').symlink_to(self.home / 'outside', target_is_directory=True)
+        result = self.scan('today', '--agent', 'claude')[1]
+        self.assertFalse(result['events'])
+        self.assertEqual(result['coverage']['outside_source_skipped'], 1)
+
     def test_skill_signals_and_duplicates(self):
         blocks = [dict(type='tool_use', name='Skill', input=dict(skill='demo')),
                   dict(type='tool_use', name='Read', input=dict(file_path='/PRIVATE_FIXTURE/demo/SKILL.md'))]

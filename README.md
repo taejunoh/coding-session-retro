@@ -24,10 +24,10 @@ Review retries, spot gaps in testing and choose which fixes to apply.</p>
 
 ## Install
 
-Run this in your project with Node.js and `npx` available. Select your agent, then start a fresh chat.
+Use a trusted, already installed [Skills CLI](https://github.com/vercel-labs/skills) and a local checkout of this repository. Check the origin and compare `git rev-parse HEAD` with the commit you intended to install. Review the working tree, including `SKILL.md` and `scripts/`. In your target project, replace the path below with the reviewed checkout, select your agent and scope, then start a fresh chat.
 
 ```sh
-npx skills add taejunoh/coding-session-retro --skill coding-session-retro
+skills add /path/to/coding-session-retro --skill coding-session-retro
 ```
 
 After your next fix, type this in **Codex**.
@@ -80,11 +80,9 @@ Use `$coding-session-retro` in Codex or `/coding-session-retro` in supported cha
 
 ## Try it without an agent
 
-With Git and Python 3.10+, run the [synthetic example](examples/session.py). After cloning, the demo runs offline without reading your chats or executing the sample commands.
+From the reviewed checkout, run the [synthetic example](examples/session.py) with Python 3.10+. It runs offline without reading your chats or executing the sample commands.
 
 ```sh
-git clone https://github.com/taejunoh/coding-session-retro.git
-cd coding-session-retro
 python3 -B examples/session.py
 ```
 
