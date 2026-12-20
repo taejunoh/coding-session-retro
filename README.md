@@ -1,4 +1,4 @@
-# session-retro
+# coding-session-retro
 
 A retrospective skill for coding agents. Ask what slowed down a fix, which checks you skipped, or how often your agent used a skill across projects. Get a short list of changes to try in your next session.
 
@@ -13,7 +13,7 @@ The demo shows why these distinctions matter. Two sessions recorded a test comma
 Run this in the project where you want to use the skill. Choose your agent when prompted, then start a fresh session.
 
 ```sh
-npx skills add taejunoh/session-retro --skill session-retro
+npx skills add taejunoh/coding-session-retro --skill coding-session-retro
 ```
 
 After finishing a small task, try this prompt.
@@ -28,18 +28,18 @@ After finishing a small task, try this prompt.
 
 ### Choose a scope
 
-Type the command in your agent’s chat. In Codex, replace `/session-retro` with `$session-retro`.
+Type the command in your agent’s chat. In Codex, replace `/coding-session-retro` with `$coding-session-retro`.
 
 | Command | What it reviews |
 | --- | --- |
-| `/session-retro task` | The last task, from request to verification |
-| `/session-retro` | The current conversation, including unfinished work |
-| `/session-retro today` | Today’s activity across local projects and agents |
-| `/session-retro week` | Recurring issues over the last seven local dates |
-| `/session-retro month` | The current calendar month to date |
-| `/session-retro skills` | Skill calls and file reads over the last seven dates |
-| `/session-retro skills 30d` | The same report for 30 days |
-| `/session-retro help` | Available options, without scanning history |
+| `/coding-session-retro task` | The last task, from request to verification |
+| `/coding-session-retro` | The current conversation, including unfinished work |
+| `/coding-session-retro today` | Today’s activity across local projects and agents |
+| `/coding-session-retro week` | Recurring issues over the last seven local dates |
+| `/coding-session-retro month` | The current calendar month to date |
+| `/coding-session-retro skills` | Skill calls and file reads over the last seven dates |
+| `/coding-session-retro skills 30d` | The same report for 30 days |
+| `/coding-session-retro help` | Available options, without scanning history |
 
 Task and session reviews use the conversation you already have. History reports require **Python 3.10+** and local shell access. Install `zstd` if you want to include compressed JSONL files.
 
@@ -48,8 +48,8 @@ Task and session reviews use the conversation you already have. History reports 
 The demo creates temporary sample logs, runs the same [scanner](scripts/retro.py) the skill uses, and removes the samples. It never opens your session history. You only need Git and Python.
 
 ```sh
-git clone https://github.com/taejunoh/session-retro.git
-cd session-retro
+git clone https://github.com/taejunoh/coding-session-retro.git
+cd coding-session-retro
 python3 -B examples/demo.py
 ```
 
@@ -95,13 +95,13 @@ The table separates explicit command checks from local log parsing. The command 
 
 | Agent | Explicit invocation | Command check | Local history |
 | --- | --- | --- | --- |
-| Codex CLI | `$session-retro` | Passed | Read |
-| Claude Code | `/session-retro` | Passed | Read |
-| Grok Build | `/session-retro` | Passed | Read |
-| Antigravity CLI | `/session-retro` | Passed | Read |
-| Gemini CLI | [Optional command](integrations/session-retro.toml) | Blocked by account access | Read |
+| Codex CLI | `$coding-session-retro` | Passed | Read |
+| Claude Code | `/coding-session-retro` | Passed | Read |
+| Grok Build | `/coding-session-retro` | Passed | Read |
+| Antigravity CLI | `/coding-session-retro` | Passed | Read |
+| Gemini CLI | [Optional command](integrations/coding-session-retro.toml) | Blocked by account access | Read |
 
-Gemini CLI listed the skill. To add the optional shortcut, copy the TOML file to `~/.gemini/commands/session-retro.toml` if that path is free. For headless agents, allow read access to the installed skill instructions and scripts.
+Gemini CLI listed the skill. To add the optional shortcut, copy the TOML file to `~/.gemini/commands/coding-session-retro.toml` if that path is free. For headless agents, allow read access to the installed skill instructions and scripts.
 
 ## Privacy and limits
 

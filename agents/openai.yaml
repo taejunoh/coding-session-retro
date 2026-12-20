@@ -1,4 +1,4 @@
 interface:
-  display_name: "Session Retro"
+  display_name: "Coding Session Retro"
   short_description: "Review tasks, agent sessions and skill use locally"
-  default_prompt: "Use $session-retro to review this session and suggest evidence-based improvements."
+  default_prompt: "Use $coding-session-retro to review this session and suggest evidence-based improvements."
