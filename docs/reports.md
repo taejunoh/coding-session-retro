@@ -4,7 +4,7 @@
 
 ## Brief or detailed?
 
-Start with the short review. Try `$coding-session-retro detailed` in Codex to investigate where time went. Both modes use local Python and the same session boundary. No separate model, network lookup or database is required by the scanner.
+In Codex, `$coding-session-retro` gives a detailed review by default. The `session` and `detailed` arguments give the same report. Use `$coding-session-retro brief` for the main finding, key numbers and one testable change in about 150 words or less. Both modes use local Python and the same session boundary. No separate model, network lookup or database is required by the scanner.
 
 The detailed Codex report ranks up to five completed turns each by recorded tokens and elapsed time. One table combines both rankings. A small vocabulary of activity labels uses request clues and up to 48 tool inputs per turn. Treat labels as estimates. Private command text and filenames stay out of the report. Cached input counts toward tokens. Tool output length is measured in characters. Neither metric gives a bill.
 

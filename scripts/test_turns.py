@@ -1,5 +1,9 @@
 import json
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from session_metrics import brief, metrics
 
@@ -109,3 +113,21 @@ class TurnTests(unittest.TestCase):
         w = metrics(self.rows)['work']
         self.assertIn('after', w['illustrative_prompt'])
         self.assertNotIn('PRIVATE', json.dumps(w))
+
+    def test_default_matches_detailed_and_brief_is_opt_in(self):
+        for i in range(1, 7):
+            self.task(i, 'test')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'session.jsonl'
+            path.write_text('\n'.join(self.rows), encoding='utf-8')
+            script = Path(__file__).with_name('session_metrics.py')
+
+            def scan(*flags):
+                return json.loads(subprocess.check_output(
+                    [sys.executable, '-B', str(script), str(path), *flags]))
+
+            default = scan()
+            self.assertEqual(default, scan('--detailed'))
+            self.assertEqual(len(default['work']['by_tokens']), 5)
+            self.assertEqual(scan('--brief')['work']['by_tokens'],
+                             default['work']['by_tokens'][:1])

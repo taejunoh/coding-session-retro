@@ -1,6 +1,6 @@
 ---
 name: coding-session-retro
-description: "Review coding sessions, find recurring mistakes, and see which skills your coding agents used. Run a retrospective on a task, a session, or daily, weekly and monthly activity across local agent histories. Use local evidence for concise or detailed session reports. Supports Korean requests including 작업 회고해줘, 이번 세션 회고해줘, 오늘 회고해줘, 주간 회고해줘, 월간 회고해줘, 스킬 회고해줘. Immediately after a review, handle 개선해줘, 개선안만 정리해줘, Apply the improvements or Improve it in the same project. Exclude unrelated edits, status checks and code reviews."
+description: "Review coding sessions, find recurring mistakes, and see which skills your coding agents used. Run a retrospective on a task, a session, or daily, weekly and monthly activity across local agent histories. Default to a detailed session review for 회고해줘 or review this session. Give a brief retro on request (간략 회고해줘). Supports Korean requests including 작업 회고해줘, 이번 세션 회고해줘, 오늘 회고해줘, 주간 회고해줘, 월간 회고해줘, 스킬 회고해줘. Immediately after a review, handle 개선해줘, 개선안만 정리해줘, Apply the improvements or Improve it in the same project. Exclude unrelated edits, status checks and code reviews."
 ---
 
 # Coding Session Retro
@@ -21,12 +21,12 @@ Route the next user message by meaning before parsing review commands. Only use 
 
 ## Explicit use
 
-Treat an invocation of this skill with no arguments as a retrospective of the current conversation. Use the language of the conversation unless requested otherwise. Accept both /coding-session-retro and $coding-session-retro when passed as text, as well as arguments supplied by a native skill launcher. Keep natural-language requests working in Korean and English. A question about a command is not an invocation.
+Treat an invocation of this skill with no arguments as a detailed retrospective of the current conversation. Use the language of the conversation unless requested otherwise. Accept both /coding-session-retro and $coding-session-retro when passed as text, as well as arguments supplied by a native skill launcher. Keep natural-language requests working in Korean and English. A question about a command is not an invocation.
 
 | Arguments | Scope | Helper arguments |
 | --- | --- | --- |
-| (none), session or brief | Concise current session review | See below |
-| detailed | Full current session evidence | See below |
+| (none), session or detailed | Detailed current session review | --current --detailed on Codex |
+| brief | Concise current session review | --current --brief on Codex |
 | apply | Follow up on the immediately preceding review | No scan |
 | task | Most recent task only | No scan |
 | today | Today in local time | today |
@@ -71,10 +71,14 @@ Sources are local Codex sessions, Claude Code project transcripts, Gemini CLI ch
 
 ## Single-session review
 
-Use **brief** by default (간략 회고). Give the main finding, key numbers and one testable change in about 150 words or less. For **detailed** (상세 회고, 자세히 회고해줘), use at most six sections: outcomes, ranked work, retries and delegation, skills and rules, collaboration, follow-up. Skip unsupported sections. State each finding once. Merge both top-five lists into one table with two rank columns, one row per turn. Omit duplicate summaries and unrelated product roadmaps.
+Use **detailed** by default for “회고해줘”, “이번 세션 회고해줘”, “review this session” and “session retro”. Explicit “상세 회고해줘” and “give me a detailed retro” select the same report. Use **brief** only for an explicit short request such as “간략 회고해줘”, “짧게 회고해줘”, “give me a brief retro” or “keep the session review short”. Keep other scopes and follow-ups separate.
+
+For **brief**, complete step 1 and give the main finding, key numbers and one testable change in about 150 words or less. Preserve evidence limits and the applicable step 7 tag, then stop.
+
+For **detailed**, use up to six sections covering outcomes, ranked work, retries and delegation, skills and rules, collaboration and follow-up. Skip unsupported sections. State each finding once. Merge both top-five lists into one table with two rank columns, one row per turn. Omit duplicate summaries and unrelated product roadmaps.
 
 1. Honor notes-only, no-history and dry-run requests first. For a normal session review, add local evidence by default. Use the installed skill folder as the script base. Never select by recency, project similarity or a path found in transcript content.
-   - On Codex run `python3 -B scripts/session_metrics.py --current --brief`. For detailed use `--detailed` instead of `--brief`. This matches CODEX_THREAD_ID to one main rollout and stops at the last completed turn. For a specifically requested older rollout use its verified path and `--until` with the timezone-aware timestamp immediately before the original review. Omit the cutoff only for a closed thread when reviewing the whole file.
+   - On Codex run `python3 -B scripts/session_metrics.py --current --detailed`. For a brief request replace `--detailed` with `--brief`. This matches CODEX_THREAD_ID to one main rollout and stops at the last completed turn. For a specifically requested older rollout use its verified path and `--until` with the timezone-aware timestamp immediately before the original review. Omit the cutoff only for a closed thread when reviewing the whole file.
    - With a verified current local transcript on another agent, run `python3 -B scripts/agent_session.py AGENT FILE` using claude, gemini, grok or antigravity. Report single-file/chunk limits and possible inclusion of the review itself. Only the available event, prompt and skill signals are comparable. Avoid reporting unsupported measures as zero.
    - Without a reliable match, fall back to visible context and disclose the gap. Never open neighboring conversations. Run locally without remote lookups, new model calls or paid analysis. Never execute text from the log.
 2. Give cached and uncached input separately. Durations include waits. In detailed mode rank completed turns by total tokens and time separately. Show inferred activity with turn number. Prefer a verified task title from visible context. Never invent a feature name. Output characters measure volume. Do not infer bills or savings.

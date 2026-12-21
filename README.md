@@ -65,13 +65,13 @@ Follow-ups work in English and Korean. If your agent misses the reply, try `$cod
 
 ## Choose a scope
 
-Use `$coding-session-retro` in Codex or `/coding-session-retro` in supported chat clients, followed by one of these arguments.
+Run `$coding-session-retro` in Codex or `/coding-session-retro` in supported chat clients for a **detailed review of the current session**. “Review this session” gives the same result. For a quick takeaway, add `brief` or ask “Give me a brief retro.” You’ll get the main finding, key numbers and one testable change in about 150 words or less.
 
 | What do you want to know? | Argument | Evidence |
 | --- | --- | --- |
 | What happened in the last task? | `task` | Visible conversation only |
-| What should I do next? | `brief` or no argument | Current session |
-| Where did time go? | `detailed` | Current session, with turn rankings in Codex |
+| Where did time go? | No argument, `session` or `detailed` | Current session, with turn rankings in Codex |
+| What’s one thing to improve? | `brief` | Current session, condensed |
 | What keeps going wrong? | `today`, `week`, `month` | Local history across projects and agents |
 | Which skills did my agents use? | `skills`, `skills 30d` | Read attempts and calls over 7 or 30 days |
 | Which commands are available? | `help` | No scan |
