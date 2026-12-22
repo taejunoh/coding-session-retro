@@ -58,7 +58,9 @@ The agent checks the current project, runs the selected check and reports the re
 | Reply directly to the review | What the agent does |
 | --- | --- |
 | “Show me the plan only” | Proposes changes without editing |
-| “Apply the improvements” | Makes and tests eligible local fixes |
+| “Apply the improvements” | Makes and tests eligible high-priority local fixes |
+| “Apply #1, #4 and #7” | Applies only the numbers you pick |
+| “Apply all” | Applies every eligible fix at any priority |
 | “Improve the workflow only” | Leaves product behavior unchanged |
 
 Follow-ups work in English and Korean. If your agent misses the reply, try `$coding-session-retro apply` in Codex or `/coding-session-retro apply` where supported. The agent needs write access for edits. Global changes, paid services, commits, publishing and destructive operations require separate authorization.
