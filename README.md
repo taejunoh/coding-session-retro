@@ -67,6 +67,12 @@ Detailed and period reviews list every improvement the evidence supports, most i
 
 Follow-ups work in English and Korean. If your agent misses the reply, try `$coding-session-retro apply` in Codex or `/coding-session-retro apply` where supported. The agent needs write access for edits. Global changes, paid services, commits, publishing and destructive operations require separate authorization.
 
+### Improving the review itself
+
+When the same review error appears across two or more projects, returns after a verified fix, or a single case exposes a clear defect or gap, the agent can suggest a fix to `coding-session-retro`. The proposal explains the evidence, the smallest change and how to test it. Reviews use only the selected scope.
+
+Reply directly with “Improve the retro skill” or “스킬도 개선해줘” to authorize the proposed skill changes alone. “Apply all” and numbered replies leave the skill untouched. A later review can check the result when it has comparable new evidence.
+
 ## Choose a scope
 
 Run `$coding-session-retro` in Codex or `/coding-session-retro` in supported chat clients for a **detailed review of the current session**. “Review this session” gives the same result. For a quick takeaway, add `brief` or ask “Give me a brief retro.” You’ll get the main finding, key numbers and one testable change in about 150 words or less.
