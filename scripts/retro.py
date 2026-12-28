@@ -10,6 +10,9 @@ import re
 import shutil
 import subprocess
 
+from check_commands import has_check
+from plugin_inventory import plugin_skills, resolver
+
 HOME = Path.home()
 ROOTS = {
     'codex': ('.codex/sessions', '**/*.jsonl*', '.codex/skills'),
@@ -65,10 +68,16 @@ def tool(name,args):
         candidates=re.findall(r'(?:^|[;&|]\s*)\s*(?:cat|head|sed|tail|less)\s+([^\n;&|]+)',cmd)
         if name in ('exec','functions.exec') and 'SKILL.md' in cmd:
             candidates.extend(re.findall(r"""\bcmd\s*:\s*["'` ]+(?:cat|head|sed|tail)\s+([^"';&|\n`]+)""",cmd))
-        if re.search(r'\b(?:npm (?:run )?test|pytest|node --test|cargo test|go test|git diff --check)\b',cmd):
+        if has_check(cmd):
             yield 'check_commands',1
     for c in candidates:
-        for key in re.findall(r'/([\w.:-]+)/SKILL\.md\b',c):
+        for match in re.finditer(r'/([\w.:-]+)/SKILL\.md\b',c):
+            key=match[1]
+            # Extract namespace as data only. Never access the recorded path.
+            prefix=c[max(0,match.start()-1024):match.start()].rsplit(' ',1)[-1]
+            plugin=re.search(r'/plugins/cache/[^/]+/([\w.-]+)/[^/]+/skills(?:/[^/]+)*$',prefix)
+            if plugin and safe(plugin[1]) and safe(key):
+                key=plugin[1]+':'+key
             if safe(key):
                 yield 'read_attempt:'+key,1
 
@@ -232,36 +241,49 @@ def main():
             except (OSError,ValueError,AttributeError):
                 stats['file_errors']+=1
         total=collections.Counter()
+        groups={key:dict(sessions=0,events=collections.Counter()) for key in ('zero','single','multiple')}
         usage=collections.Counter()
         projects=collections.Counter()
         names={p.parent.name for base in (HOME/install, HOME/'.agents/skills') for p in base.glob('*/SKILL.md') if safe(p.parent.name)}
-        allowed={name.lower():name for name in names}
-        if safe(args.skill):
-            allowed[args.skill.lower()]=args.skill
+        plugins=plugin_skills(HOME,agent,safe)
+        resolve=resolver(names,plugins)
+        selected=args.skill if safe(args.skill) else None
         for rec in sessions.values():
             c=rec['counts']
             fallback=c.pop('fallback_user',0)
             if fallback and not c['user_events']:
                 c['user_events']=fallback
-            if args.skill and not any(k.partition(':')[2].split(':')[-1].lower()==args.skill.lower() for k in c if k.startswith(('called:','read_attempt:'))):
-                continue
-            # Transcript labels can contain instructions even if they are valid slugs.
-            # Only emit names established independently of the transcript.
-            for key in list(c):
+            # Normalize before filtering. Never let a filter disambiguate a bare name.
+            matched=False
+            normalized=collections.Counter()
+            for key,count in c.items():
                 if key.startswith(('called:', 'read_attempt:')):
                     action, _, raw=key.partition(':')
-                    name=allowed.get(raw.lower()) or allowed.get(raw.split(':')[-1].lower())
-                    count=c.pop(key)
-                    c[action+':'+(name or 'ref-'+ident(raw))]+=count
+                    name=resolve(raw)
+                    if selected and selected.lower() in (raw.lower(),raw.split(':')[-1].lower(),
+                                                        (name or '').lower()):
+                        matched=True
+                        if not name and raw.lower()==selected.lower() and ':' not in raw:
+                            name=selected
+                    key=action+':'+(name or 'ref-'+ident(raw))
+                normalized[key]+=count
+            if args.skill and not matched:
+                continue
+            c=rec['counts']=normalized
             stats['sessions']+=1
             projects[rec['project']]+=1
             total.update(c)
+            inputs=c['user_events']
+            group=groups['zero' if inputs==0 else 'single' if inputs==1 else 'multiple']
+            group['sessions']+=1
+            group['events'].update(c)
             usage.update(k for k in c if k.startswith(('called:','read_attempt:')))
             if args.details:
                 print(json.dumps(dict(rec,agent=agent,days=sorted(rec['days']))))
-        out=dict(agent=agent,available=folder.is_dir(),coverage=stats,events=total,skill_sessions=usage,projects=projects)
+        out=dict(agent=agent,available=folder.is_dir(),coverage=stats,events=total,
+                 session_groups=groups,skill_sessions=usage,projects=projects)
         if args.inventory or args.mode=='skills':
-            out['installed_candidates']=sorted(names)
+            out['installed_candidates']=sorted(names | plugins)
         print(json.dumps(out))
 
 if __name__=='__main__':

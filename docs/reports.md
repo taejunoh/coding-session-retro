@@ -55,11 +55,18 @@ Limit a report to one project with `--project` followed by the working directory
 | --- | --- |
 | `coverage` | Recognized sessions, skipped files and parsing issues |
 | `events` | Recorded events, including repeated attempts |
+| `session_groups` | Each of `zero`, `single` and `multiple` contains session and event totals by recorded user inputs in the selected window. |
 | `skill_sessions` | Distinct sessions per skill and signal |
 | `called:tdd` | An explicit attempt to invoke the TDD skill |
 | `read_attempt:tdd` | An attempt to open its instructions, possibly for research |
 | `check_commands` | Recognized test or check commands. Verify their exit status separately. |
-| `installed_candidates` | Skill names found in user and shared directories. Project and plugin inventories may differ. |
+| `installed_candidates` | User and shared skills plus identifiable enabled plugin candidates, qualified as `plugin:skill`. |
+
+The groups partition each agent’s filtered sessions. A session with no recorded input may contain tool events from an earlier request. A single input could be manual or automated. Compare groups within an agent because some logs split messages into chunks.
+
+Checks count once per tool call. The scanner recognizes common Python unittest and pytest, Xcode, Gradle, Swift, Flutter, Playwright, npm, Node, Cargo, Go and Git checks. It uses literal commands, skips heredoc bodies and limits parsing to the first 65,536 characters. Dynamic wrappers can hide checks.
+
+Period reports consult Claude user settings and, on Python 3.11+, Codex TOML settings. An enabled plugin needs a unique cached version with a skills directory. For versioned roots from the current Codex catalog, supply `RETRO_ACTIVE_PLUGINS=store/tools/1.0,store/other/2.0` for that invocation only. This also works on Python 3.10. A cache directory alone cannot establish activation. Unknown or ambiguous labels retain aliases. Current candidates may differ from the skills available during a past session.
 
 In Codex, `python3 -B scripts/session_metrics.py --current` matches the thread ID and ends at the previous completed turn. If identification fails, the skill uses visible context only. For a closed Codex main session, run `python3 -B scripts/session_metrics.py /path/to/session.jsonl`. It reports available token, duration and tool counters. Time can include waits, and cached tokens count toward totals. These figures cannot establish billing.
 

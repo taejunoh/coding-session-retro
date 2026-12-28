@@ -1,7 +1,7 @@
 """Recognize a few review checkpoints. Never replay or emit transcript instructions."""
 from collections import Counter
 import re
-from retro import parts
+from retro import parts, tool
 
 RULES = {
     'parallel': r'병렬|parallel',
@@ -11,7 +11,7 @@ RULES = {
 }
 ACTIONS = {
     'device': r'\badb\s+(-s\s+\S+\s+)?(shell|install)|\bdevicectl\s+device\b',
-    'verification': r'\b(pytest|npm test|unittest|xcodebuild test|git diff --check)\b',
+    'verification': None,
     'parallel': r'^spawn_agent$',
     'progress': r'^progress_update$',
 }
@@ -44,20 +44,23 @@ class ReviewContext:
                     if re.search(pattern, text, re.I):
                         self.rules.add(label)
             return
+        check = False
         if kind == 'message' and p.get('role') == 'assistant' and p.get('phase') == 'commentary':
             command = 'progress_update'
         elif kind in ('function_call', 'custom_tool_call'):
             name = p.get('name')
             if name == 'spawn_agent':
                 command = name
-            elif name in ('exec', 'exec_command', 'shell'):
+            elif name in ('exec', 'functions.exec', 'exec_command', 'shell', 'shell_command'):
+                check = ('check_commands', 1) in tool(name, p.get('input') or p.get('arguments'))
                 command = str(p.get('input') or p.get('arguments'))[:10000]
             else:
                 return
         else:
             return
         for label, pattern in ACTIONS.items():
-            if re.search(pattern, command):
+            observed = check if label == 'verification' else re.search(pattern, command)
+            if observed:
                 self.events[label] += 1
                 if label in self.follow:
                     self.follow[label] += 1

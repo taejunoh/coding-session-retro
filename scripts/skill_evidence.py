@@ -16,10 +16,6 @@ MATCHES = {
 }
 KNOWN = set(MATCHES) | {'verification-before-completion', 'coding-session-retro',
                         'brainstorming', 'writing-plans', 'eas-app-stores', 'tdd'}
-CHECK = re.compile(r'\b(?:xcodebuild\b[^\n;]*?\btest|swift test|gradlew? :?[\w:]*[Tt]est\w*|'
-                   r'python3? (?:-B )?-m unittest|npx playwright test)\b')
-
-
 FINCH_URL = re.compile(r'https?://(?:www\.)?repofinch\.com/repos/[\w.-]+/([\w.-]+)', re.I)
 FINCH_CALL = re.compile(r'\bmcp__(?:codex_apps__)?repofinch__(?:read_catalog|search\w*|find\w*)\s*\(', re.I)
 FINCH_FIELD = re.compile(r'"(?:skillId|skillSlug|repo)"\s*:\s*"(?:[\w.-]+/)?([\w.-]+)"')
@@ -182,7 +178,7 @@ class SkillEvidence:
             label = slug if slug in KNOWN or slug in self.installed else 'ref-' + ident(slug)
             if (label, origin) in self.sources or len(self.sources) < 256:
                 self.sources[label, origin] += 1
-        check = name in ('exec', 'functions.exec', 'exec_command', 'shell') and CHECK.search(str(args))
+        check = False
         matches = set()
         hints = [('read_attempt:' + key, 1) for key, origin in source_reads]
         for label, _ in [*tool(name, args), *hints]:

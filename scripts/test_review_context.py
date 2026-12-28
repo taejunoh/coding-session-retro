@@ -40,8 +40,10 @@ class ContextTests(unittest.TestCase):
         for i in range(3):
             add(type='function_call', name='exec', input='npm test PRIVATE_FIXTURE', call_id=str(i))
             add(type='function_call_output', call_id=str(i), output='Process exited with code 1')
+        add(type='function_call', name='exec_command', arguments=json.dumps({'cmd':'echo pytest'}))
+        add(type='function_call', name='exec_command', arguments=json.dumps({'cmd':'flutter test'}))
         result = metrics(events)
-        self.assertEqual(result['review']['signals_since_recommendation'], {'verification': 3, 'parallel': 0})
+        self.assertEqual(result['review']['signals_since_recommendation'], {'verification': 4, 'parallel': 0})
         self.assertEqual(result['review']['rule_topics'], ['parallel','verification'])
         self.assertEqual(result['friction']['repeats_after_two_failures'], 1)
         self.assertNotIn('PRIVATE_FIXTURE', json.dumps(result))
