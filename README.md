@@ -57,6 +57,8 @@ The agent checks the current project, runs the selected check and reports the re
 
 Detailed and period reviews list every improvement the evidence supports, most important first. Each one has a High, Medium or Low label and a line of evidence, such as how many sessions showed the problem. High items get a full explanation and the rest stay at one line. A brief review suggests one change.
 
+For a problem that keeps coming back, the review names the place to fix it, such as a test, a lint rule, a CI check or an existing document. It also lists decisions you made that could guide later choices. Those stay separate from the numbered fixes, and “Apply all” never adopts them.
+
 | Reply directly to the review | What the agent does |
 | --- | --- |
 | “Show me the plan only” | Proposes changes without editing |

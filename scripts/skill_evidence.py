@@ -17,7 +17,24 @@ MATCHES = {
 KNOWN = set(MATCHES) | {'verification-before-completion', 'coding-session-retro',
                         'brainstorming', 'writing-plans', 'eas-app-stores', 'tdd'}
 FINCH_URL = re.compile(r'https?://(?:www\.)?repofinch\.com/repos/[\w.-]+/([\w.-]+)', re.I)
-FINCH_CALL = re.compile(r'\bmcp__(?:codex_apps__)?repofinch__(?:read_catalog|search\w*|find\w*)\s*\(', re.I)
+FINCH_CALL = re.compile(r'\bmcp__(?:codex_apps__)?repofinch_{1,2}(?:read_catalog|search\w*|find\w*)\s*\(', re.I)
+# Scan only the bounded JS payload. Never evaluate a recorded command.
+# Skip strings (including templates) and comments before counting call sites.
+_JS_LITERAL = re.compile(
+    r"""//[^\n\r]*|/\*.*?(?:\*/|\Z)|"(?:\\.|[^"\\])*(?:"|\Z)|"""
+    r"""'(?:\\.|[^'\\])*(?:'|\Z)|`(?:\\.|[^`\\])*(?:`|\Z)""", re.S
+)
+
+
+def finch_attempts(name, text):
+    if FINCH_CALL.fullmatch(name + '('):
+        return 1
+    if name not in ('exec', 'functions.exec') or 'repofinch' not in text.lower():
+        return 0
+    code = _JS_LITERAL.sub(' ', text)
+    return sum(1 for _ in FINCH_CALL.finditer(code))
+
+
 FINCH_FIELD = re.compile(r'"(?:skillId|skillSlug|repo)"\s*:\s*"(?:[\w.-]+/)?([\w.-]+)"')
 
 
@@ -74,7 +91,8 @@ class SkillEvidence:
     def __init__(self, installed=None):
         if installed is None:
             installed = set()
-            for base in (HOME / ROOTS['codex'][2], HOME / '.agents/skills'):
+            for base in (HOME / ROOTS['codex'][2], HOME / ROOTS['codex'][2] / '.system',
+                         HOME / '.agents/skills'):
                 try:
                     installed.update(p.parent.name for p in base.glob('*/SKILL.md')
                                      if safe(p.parent.name))
@@ -162,9 +180,9 @@ class SkillEvidence:
         args = p.get('arguments', p.get('input'))
         text = args[:65536] if isinstance(args, str) else str(args)[:65536]
         self.finch_links(text)
-        if FINCH_CALL.fullmatch(name + '(') or (
-                name in ('exec', 'functions.exec') and 'repofinch' in text and FINCH_CALL.search(text)):
-            self.finch_calls += 1
+        attempts = finch_attempts(name, text)
+        if attempts:
+            self.finch_calls += attempts
             if isinstance(cid, str) and len(self.finch_pending) < 32:
                 self.finch_pending.add(cid)
         if name in ('exec', 'functions.exec') and isinstance(args, str):
