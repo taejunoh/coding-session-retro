@@ -2,8 +2,13 @@
 from collections import Counter
 import re
 
+# Prefer a requested deliverable over incidental tool activity.
+IMPLEMENT = r'(?:구현|구축)(?!하지\s*(?:마|말))(?:해|하|부터|과|을|까지|[ ,·]|$)|(?<!not )\bimplement\b'
 # Each source contributes at most one vote per label per event.
 PATTERNS = {
+    'implementation': IMPLEMENT,
+    'installation': r'설치|\binstall(?:ation)?\b',
+    'skills': r'스킬|\bskills?\b',
     'android': r'android|안드로이드|\badb\b|gradlew|play store|\.a(?:pk|ab)\b',
     'ios': r'\bios\b|iphone|아이폰|xcodebuild|devicectl|simctl|\.ipa\b|\.swift\b',
     'device': r'실기기|시뮬레이터|physical device|emulator|simctl|devicectl|\badb\b|xcuitest|uiautomator',
@@ -44,6 +49,15 @@ class Activity:
     def title(self):
         if not self.votes:
             return {}
+        if 'implementation' in self.requests:
+            phases = ['implementation']
+            if 'installation' in self.requests:
+                phases.append('installation')
+            if 'validation' in self.requests:
+                phases.append('validation')
+            area = next((a for a in ('skills','automation','map','web','data','android','ios')
+                         if a in self.requests), '')
+            return {'activity': ' '.join(filter(None, (area, ' + '.join(phases)))), 'basis':'request'}
         scores = {k:min(n, 4) + 4*(k in self.requests) for k,n in self.votes.items()}
         def strongest(keys):
             return max((k for k in keys if k in scores), key=scores.get, default=None)

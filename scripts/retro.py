@@ -4,13 +4,15 @@ import collections
 import datetime as dt
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 
 from check_commands import has_check
+from friction import output_signals
+from skill_reads import command_reads
+from activity import IMPLEMENT
 from plugin_inventory import plugin_skills, resolver
 
 HOME = Path.home()
@@ -22,6 +24,7 @@ ROOTS = {
     'antigravity': ('.gemini/antigravity-cli/brain', '*/.system_generated/logs/chunks/transcript_full/*.jsonl', '.gemini/config/skills'),
 }
 TASKS = {
+    'implementation': IMPLEMENT,
     'test':r'\b(test|pytest|unittest|tdd|xcuitest|qa)\b|테스트|검증',
     'debug':r'\b(fix|bug|debug|error)\b|오류|고쳐|버그',
     'design':r'\b(design|ui|ux|logo)\b|디자인|로고',
@@ -64,22 +67,23 @@ def tool(name,args):
         path=args.get('file_path') or args.get('path') or args.get('AbsolutePath') or args.get('filePath')
         candidates=[str(path)]
     else:
-        cmd=str(args.get('command') or args.get('cmd') or args.get('CommandLine') or '')
-        candidates=re.findall(r'(?:^|[;&|]\s*)\s*(?:cat|head|sed|tail|less)\s+([^\n;&|]+)',cmd)
-        if name in ('exec','functions.exec') and 'SKILL.md' in cmd:
-            candidates.extend(re.findall(r"""\bcmd\s*:\s*["'` ]+(?:cat|head|sed|tail)\s+([^"';&|\n`]+)""",cmd))
+        cmd=str(args.get('command') or args.get('cmd') or args.get('CommandLine') or args.get('code') or '')[:65536]
+        candidates=command_reads(name,cmd,args.get('workdir') or args.get('cwd') or '')
         if has_check(cmd):
             yield 'check_commands',1
-    for c in candidates:
-        for match in re.finditer(r'/([\w.:-]+)/SKILL\.md\b',c):
-            key=match[1]
-            # Extract namespace as data only. Never access the recorded path.
-            prefix=c[max(0,match.start()-1024):match.start()].rsplit(' ',1)[-1]
-            plugin=re.search(r'/plugins/cache/[^/]+/([\w.-]+)/[^/]+/skills(?:/[^/]+)*$',prefix)
-            if plugin and safe(plugin[1]) and safe(key):
-                key=plugin[1]+':'+key
-            if safe(key):
-                yield 'read_attempt:'+key,1
+    seen=set()
+    for path in candidates:
+        match=re.search(r'(?:^|/)([\w.:-]+)/SKILL\.md$',path)
+        if not match:
+            continue
+        key=match[1]
+        prefix=path[:match.start()]
+        plugin=re.search(r'/plugins/cache/[^/]+/([\w.-]+)/[^/]+/skills(?:/[^/]+)*$',prefix)
+        if plugin and safe(plugin[1]) and safe(key):
+            key=plugin[1]+':'+key
+        if safe(key) and key not in seen:
+            seen.add(key)
+            yield 'read_attempt:'+key,1
 
 def signals(agent,o):
     k=o.get('type')
@@ -94,9 +98,13 @@ def signals(agent,o):
             elif p.get('type') in ('function_call','custom_tool_call'):
                 yield from tool(p.get('name'),p.get('arguments',p.get('input')))
             elif p.get('type') in ('function_call_output','custom_tool_call_output'):
-                v=str(p.get('output',''))[:500]
-                if re.search(r'Process exited with code [1-9]|"exit_code"\s*:\s*[1-9]',v):
+                flags=output_signals(p.get('output'))
+                if 'failure' in flags:
                     yield 'failure_signals',1
+                    if 'success' in flags:
+                        yield 'mixed_outcome_signals',1
+                if 'expected' in flags:
+                    yield 'expected_failure_signals',1
         elif k=='event_msg' and p.get('type')=='user_message':
             yield 'fallback_user',1
         elif k=='event_msg' and p.get('type')=='task_complete':

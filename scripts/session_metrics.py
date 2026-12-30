@@ -144,7 +144,8 @@ def brief(report):
                                   'unknown_durations','unreadable','compactions') if k in report}
     f = report['friction']
     out['friction'] = {k:f[k] for k in ('user_messages','progress_prompt_candidates',
-        'correction_candidates','failure_signals','exact_repeats_last_50','repeated_identical_output')}
+        'correction_candidates','failure_signals','expected_failure_signals',
+        'mixed_outcome_signals','successful_retries','exact_repeats_last_50','repeated_identical_output')}
     out['delegation'] = {k:v for k,v in report['delegation'].items() if k != 'longest'}
     w = report['work']
     out['work'] = dict(by_tokens=w['by_tokens'][:1], by_duration=w['by_duration'][:1],

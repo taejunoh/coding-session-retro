@@ -58,7 +58,10 @@ Limit a report to one project with `--project` followed by the working directory
 | `session_groups` | Each of `zero`, `single` and `multiple` contains session and event totals by recorded user inputs in the selected window. |
 | `skill_sessions` | Distinct sessions per skill and signal |
 | `called:tdd` | An explicit attempt to invoke the TDD skill |
-| `read_attempt:tdd` | An attempt to open its instructions, possibly for research |
+| `read_attempt:tdd` | A command that names its `SKILL.md` as a file to read, possibly for research. A mention in a comment, a heredoc or other text doesn’t count. |
+| `failure_signals` | Codex tool results that report a failure, counted once per result. Exit codes, error flags and common error lines count. A signal still needs a look at the output. |
+| `mixed_outcome_signals` | Failure signals whose result also reported a success. They are already included in `failure_signals`. |
+| `expected_failure_signals` | Failures the tool result marked as expected, kept out of `failure_signals` |
 | `check_commands` | Recognized test or check commands. Verify their exit status separately. |
 | `installed_candidates` | User and shared skills plus identifiable enabled plugin candidates, qualified as `plugin:skill`. |
 
@@ -70,7 +73,7 @@ Period reports consult Claude user settings and, on Python 3.11+, Codex TOML set
 
 In Codex, `python3 -B scripts/session_metrics.py --current` matches the thread ID and ends at the previous completed turn. If identification fails, the skill uses visible context only. For a closed Codex main session, run `python3 -B scripts/session_metrics.py /path/to/session.jsonl`. It reports available token, duration and tool counters. Time can include waits, and cached tokens count toward totals. These figures cannot establish billing.
 
-Use `--until` with an ISO timestamp including the UTC offset to reproduce an earlier report. Exact repeats cover a window of 50 distinct comparable inputs, excluding common polling calls. Progress prompts, failures, rule topics and subsequent checks are heuristic signals. Worker outputs can be missing and observed overlap is an estimate.
+Use `--until` with an ISO timestamp including the UTC offset to reproduce an earlier report. Exact repeats cover a window of 50 distinct comparable inputs, excluding common polling calls. `successful_retries` counts an identical call that failed, then succeeded. A changed command doesn’t count. Progress prompts, failures, rule topics and subsequent checks are heuristic signals. Worker outputs can be missing and observed overlap is an estimate.
 
 For another agent with a known transcript, use `python3 -B scripts/agent_session.py claude /path/to/session.jsonl`, substituting `gemini`, `grok` or `antigravity` as needed. This reads a single JSON or JSONL file and reports available event counts, prompt patterns and skill signals. One file may only cover part of a session. Both response lengths are available across agents. Automatic thread resolution, rankings, detailed retry, RepoFinch matches, trends and delegation timing currently require Codex.
 

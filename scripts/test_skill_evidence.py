@@ -42,6 +42,29 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(s.result()['requests_without_same_turn_signal'], {'logo-design':1})
         self.assertEqual(s.result()['unmatched_before_first_observed_use'], {'logo-design':1})
 
+    def test_finch_tool_spellings_and_multiple_lookups(self):
+        s = SkillEvidence(set())
+        s.feed(row(type='function_call', call_id='a',
+                   name='mcp__codex_apps__repofinch_read_catalog', arguments='{}'))
+        s.feed(row(type='custom_tool_call', name='functions.exec', call_id='b',
+                   input='await tools.mcp__codex_apps__repofinch_read_catalog({}); '
+                         'await tools.mcp__repofinch__search_skills({})'))
+        s.feed(row(type='custom_tool_call_output', call_id='b',
+                   output='{"isError":true,"error":"unavailable"}'))
+        self.assertEqual(s.result()['repofinch']['lookup_attempts'], 3)
+        self.assertEqual(s.result()['repofinch']['candidates'], 0)
+        self.assertEqual(s.result()['signals'], {})
+
+    def test_finch_mentions_are_not_lookups(self):
+        s = SkillEvidence(set())
+        call = 'tools.mcp__codex_apps__repofinch__read_catalog({})'
+        for text in [f'// {call}', f'/* {call} */', f'const sample = "{call}"',
+                     f"console.log('{call}')", f'const code = `{call}`',
+                     'const ref = tools.mcp__codex_apps__repofinch_read_catalog',
+                     'await tools.mcp__codex_apps__repofinch_refresh_catalog({})']:
+            s.feed(row(type='custom_tool_call', name='exec', input=text))
+        self.assertEqual(s.result()['repofinch']['lookup_attempts'], 0)
+
     def test_catalog_is_independent_of_usage(self):
         s = SkillEvidence(set())
         s.feed(row(type='message', role='user', content='https://repofinch.com/repos/owner/logo-design?private'))
@@ -106,3 +129,44 @@ class EvidenceTest(unittest.TestCase):
         r = s.result()
         self.assertEqual(r['signals'], {'tdd':{'read_attempt':1}})
         self.assertNotIn('private', json.dumps(r))
+
+    def test_compound_read_paths_and_js(self):
+        s = SkillEvidence({'alpha','beta','gamma','delta','epsilon','zeta'})
+        for name, arg in [
+            ('exec_command', {'cmd':'cd ~/.codex/skills; cat alpha/SKILL.md beta/SKILL.md; head -4 beta/SKILL.md'}),
+            ('exec_command', {'cmd':'head -30 SKILL.md','workdir':'/PRIVATE/gamma'}),
+            ('exec', """await tools.exec_command({cmd:`cd ~/.codex/skills/delta && head -n 8 SKILL.md`})"""),
+            ('exec', """await eval(load("sh"))(`cat ~/.codex/skills/{epsilon,zeta}/SKILL.md`)"""),
+            ('js', {'code':"""await fs.readFile('/PRIVATE/alpha/SKILL.md','utf8')"""})]:
+            s.feed(row(type='custom_tool_call',name=name,input=arg))
+        signals = s.result()['signals']
+        self.assertEqual(signals, {k:{'read_attempt': 2 if k=='alpha' else 1} for k in s.installed})
+        self.assertNotIn('PRIVATE', json.dumps(s.result()))
+
+    def test_no_inferred_use_from_examples_and_redirects(self):
+        s = SkillEvidence({'alpha'})
+        for name, arg in [
+            ('exec_command',dict(cmd='echo "cat /alpha/SKILL.md"')),
+            ('exec_command',dict(cmd='cat /foo.txt > /alpha/SKILL.md')),
+            ('exec_command',dict(cmd='echo hello; ls /alpha/SKILL.md')),
+            ('exec_command',dict(cmd="cat > demo <<'EOF'\ncat /alpha/SKILL.md\nEOF")),
+            ('exec', """const note = "cat /alpha/SKILL.md";"""),
+            ('exec', """await tools.exec_command({cmd:'echo /alpha/SKILL.md'})""")]:
+            s.feed(row(type='custom_tool_call',name=name,input=arg))
+        self.assertEqual(s.result()['signals'], {})
+
+    def test_skill_cwd_does_not_cross_commands(self):
+        s = SkillEvidence({'alpha'})
+        for arg in ['cd /alpha', 'cat SKILL.md']:
+            s.feed(row(type='function_call',name='exec_command',arguments=dict(cmd=arg)))
+        self.assertEqual(s.result()['signals'], {})
+
+    def test_empty_js_key_and_newline_no_edit(self):
+        s = SkillEvidence({'skill-creator', 'code-review', 'skip'})
+        s.feed(row(type='custom_tool_call',name='exec',input="""await eval(load(""))(`
+cat ~/.codex/skills/code-review/SKILL.md
+head -30 ~/.codex/skills/.system/skill-creator/SKILL.md
+sed -i '' 's/a/b/g' ~/.codex/skills/skip/SKILL.md
+`)"""))
+        self.assertEqual(s.result()['signals'], {
+            k:{'read_attempt':1} for k in ('code-review','skill-creator')})

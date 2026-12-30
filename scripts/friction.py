@@ -12,8 +12,70 @@ CORRECTION = re.compile(
     r'^(?:아니[ ,.?야요]|그게 아니|내가 (?:말한|원한)|다시 (?:해|수정|확인)|'
     r'(?:no|that.s (?:wrong|not)|i (?:said|meant|asked)|try again|please redo)\b)|'
     r'안\s*맞|잘못[됐했된]|틀렸|여전히\s*(?:안|같)|still (?:broken|fails)', re.I)
-FAIL = re.compile(r'Process exited with code -?[1-9]\d*\b|"(?:exit_code|exitCode)"\s*:\s*-?[1-9]\d*\b|'
-                  r'"isError"\s*:\s*true|^failed to call tool|^apply_patch verification failed', re.I)
+# Signals, not verdicts. A successful JS wrapper does not establish command success.
+EXIT = re.compile(r'^(?:Process exited with code|exit(?:[ _]code)?[:=])\s*(-?\d+)\s*$', re.I)
+FAIL = re.compile(
+    r'^(?:failed to call tool|apply_patch verification failed|script (?:failed\b|error:)'
+    r'|(?:[\w.]+\.)?(?:ModuleNotFoundError|ImportError|SyntaxError|FileNotFoundError|'
+    r'AssertionError|PermissionError|RuntimeError|TypeError|ValueError|Error):\s+\S'
+    r'|(?:ba|z)?sh:(?:\s*\d+:)?\s*(?:no matches found|command not found|permission denied):'
+    r'|FAILED \((?:errors|failures)=\d+|[1-9]\d* failed(?:,| in )'
+    r'|[\w.]+ (?:received invalid arguments:|failed:)|curl: \(\d+\))', re.I)
+WRAPPERS = ('output', 'outputs', 'result', 'results', 'content', 'text', 'stderr',
+            'stdout', 'data', 'metadata', 'payload', 'structuredContent')
+
+
+def output_signals(output):
+    """Read bounded tool envelopes, never execute or retain arbitrary text."""
+    flags = set()
+    stack = [(output, 0)]
+    for _ in range(512):
+        if not stack:
+            break
+        value, depth = stack.pop()
+        if depth >= 12:
+            continue
+        if isinstance(value, list):
+            stack.extend((v, depth + 1) for v in reversed(value[:128]))
+        elif isinstance(value, dict):
+            code = value.get('exit_code', value.get('exitCode'))
+            if isinstance(code, str) and re.fullmatch(r'-?\d{1,9}', code):
+                code = int(code)
+            has_code = type(code) is int
+            failed = (has_code and code != 0) or value.get('isError') is True
+            expected = value.get('expected_exit_code')
+            if failed:
+                if value.get('expected_failure') is True or (
+                        has_code and code != 0 and type(expected) is int and expected == code):
+                    flags.add('expected')
+                    continue  # diagnostic text belongs to this explicit negative control
+                flags.add('failure')
+            elif has_code:
+                flags.add('success')
+            stack.extend((value[k], depth + 1) for k in WRAPPERS if k in value)
+        elif isinstance(value, str):
+            # Avoid arbitrary regex matches on source snippets and echoed command text.
+            if len(value) > 262144:
+                value = value[:131072] + '\n' + value[-131072:]
+            value = value.strip()
+            if not value:
+                continue
+            if value[0] in '[{"':
+                obj = unpack(value)
+                if obj is not value:
+                    stack.append((obj, depth + 1))
+                    continue
+            for line in value.splitlines():
+                line = line.strip()
+                if line.startswith(('{', '[')) and len(stack) < 512:
+                    obj = unpack(line)
+                    if isinstance(obj, (list, dict)):
+                        stack.append((obj, depth + 1))
+                elif (match := EXIT.match(line)):
+                    flags.add('success' if match[1] == '0' else 'failure')
+                elif FAIL.match(line):
+                    flags.add('failure')
+    return flags
 
 
 def unpack(value):
@@ -174,7 +236,15 @@ class Friction:
                     if self.last_output.get(key) == digest:
                         self.count['same_output'] += 1
                     self.last_output[key] = digest
-            if FAIL.search(str(output)[:2048]):
+            signals = output_signals(output)
+            if 'expected' in signals:
+                self.count['expected'] += 1
+            if 'success' in signals:
+                if 'failure' in signals:
+                    self.count['mixed'] += 1
+                elif retry and self.recent.get(key) == (cid, False):
+                    self.count['recovered'] += 1
+            if 'failure' in signals:
                 self.count['failures'] += 1
                 if key and self.recent.get(key) == (cid, False):
                     self.recent[key] = (cid, True)
@@ -225,6 +295,8 @@ class Friction:
         c = self.count
         u = self.prompts['message'] or self.prompts['user_message']
         return dict(matched_outputs=c['matched'], failure_signals=c['failures'],
+                    expected_failure_signals=c['expected'], mixed_outcome_signals=c['mixed'],
+                    successful_retries=c['recovered'],
                     comparable_calls=c['comparable'], exact_repeats_last_50=c['repeats'],
                     same_intent_candidates=dict(self.variants),
                     repeat_categories=dict(self.repeat_kinds), repeated_identical_output=c['same_output'],
